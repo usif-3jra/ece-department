@@ -74,16 +74,22 @@ main { flex: 1; }
 }
 .plan-notice svg { margin-top: 3px; }
 
-.site-footer { padding: 18px 28px; text-align: center; }
+/* Footer: the faculty building stands on the ground, the copyright line sits below it */
+.site-footer { --h: max(min(48vw, 400px), 18.5vw); text-align: center; }
+[data-app="resources"] .site-footer { border-top: 0; }
+.site-footer::before { content: ""; display: block; height: calc(var(--h) + 48px); background: var(--scene) center bottom / calc(var(--h) * 5.4262) auto no-repeat; }
+.site-footer .footer-text { padding: 10px 28px 22px; background: var(--scene-ground); }
+@media print { .site-footer::before { display: none; } }
 
 @media (max-width: 1000px) { .prog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 760px; } }
 @media (max-width: 600px) {
   .home-hero { padding: 36px 16px 40px; }
   .hero-title { font-size: 1.875rem; }
   .prog-grid, .card-grid { grid-template-columns: minmax(0, 1fr); }
-  .header-badge { display: none; }
+  .header-badge { display: none; } .site-header .header-logo { height: 38px; }
   .inner-header, .inner-content { padding-left: 16px; padding-right: 16px; }
   .pdf-wrap iframe { height: 480px; }
   .pdf-toolbar { flex-direction: column; align-items: flex-start; }
   .action-bar > * { width: 100%; }
 }
+@media (max-width: 380px) { .site-header .header-logo { height: 29px; } }
