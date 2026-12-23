@@ -7,34 +7,14 @@
   <link rel="icon" type="image/png" href="https://usif-3jra.github.io/epme-study-plan/assets/Webpage%20logo.png"/>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"/>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/fonts/fonts.css"/>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
-  <script src="https://unpkg.com/docx@8.5.0/build/index.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
   <style>
-    :root {
-      /* ── ABET editorial palette (matches ABET_Course_Assessment_Tool) ── */
-      --ink:#101826; --ink-soft:#1c2534;
-      --navy:#101826; --navy2:#1c2534;        /* legacy aliases → ink */
-      --accent:#0F7A73; --accent-dim:#E4F0EE; /* teal */
-      --teal:#0F7A73;
-      --amber:#C98A2C; --amber-dim:#FBF1DF;
-      --olive:#4C7A3F; --olive-dim:#E9F1E4;
-      --rust:#B5482F;  --rust-dim:#FBE9E4;
-      --bg:#F4F6F5; --paper:#F4F6F5;
-      --card:#fff; --panel:#fff;
-      --line:#DBE2E2; --line-soft:#EAEFEE;
-      --slate:#55606B; --slate-soft:#8A939B;
-      --radius:10px;
-      --shadow:0 1px 2px rgba(16,24,38,.04), 0 6px 20px rgba(16,24,38,.05);
-      --font-display:"Fraunces", Georgia, serif;
-      --font-body:"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      --font-mono:"IBM Plex Mono", ui-monospace, monospace;
-    }
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-    body{font-family:var(--font-body);background:var(--bg);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased;}
+    body{font-family:var(--font-body);background:var(--bg);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased;}
     h1,h2,h3,h4,h5{font-family:var(--font-display);font-weight:600;letter-spacing:-.01em;}
     .mono{font-family:var(--font-mono);}
     ::selection{background:var(--teal);color:#fff;}
@@ -47,120 +27,120 @@
     #scr-login.active{display:flex;}
     .login-card{position:relative;z-index:1;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:44px 40px;width:100%;max-width:440px;box-shadow:var(--shadow);}
     .login-logo{height:86px;width:auto;object-fit:contain;display:block;margin:0 auto 22px;}
-    .login-title{font-family:var(--font-display);font-size:23px;font-weight:600;color:var(--ink);text-align:center;margin-bottom:4px;letter-spacing:-.02em;}
-    .login-sub{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.04em;color:var(--slate);text-align:center;margin-bottom:28px;}
+    .login-title{font-family:var(--font-display);font-size:23px;font-weight:600;color:var(--text);text-align:center;margin-bottom:4px;letter-spacing:-.02em;}
+    .login-sub{font-family:var(--font-mono);font-size:12px;letter-spacing:.04em;color:var(--slate);text-align:center;margin-bottom:28px;}
     .login-label{font-size:12px;font-weight:500;color:var(--slate);margin-bottom:5px;display:block;}
     .login-input{width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:8px;font-size:14px;transition:border-color .2s;}
     .login-input:focus{outline:none;border-color:var(--teal);}
-    .btn-login{width:100%;padding:12px;background:var(--ink);color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;margin-top:8px;transition:background .2s;}
+    .btn-login{width:100%;padding:12px;background:var(--solid);color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;margin-top:8px;transition:background .2s;}
     .btn-login:hover{background:var(--ink-soft);}
-    .login-err{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:8px;padding:10px 14px;font-size:13px;margin-top:12px;display:none;}
+    .login-err{background:var(--bad-bg);border:1px solid var(--bad-line);color:var(--bad);border-radius:8px;padding:10px 14px;font-size:13px;margin-top:12px;display:none;}
 
     /* ── Top navbar ── */
-    .topbar{background:var(--navy);color:#fff;padding:0 24px;height:56px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.2);}
+    .topbar{background:var(--solid);color:#fff;padding:0 24px;height:56px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.2);}
     .topbar-logo{height:32px;}
     .topbar-title{font-family:var(--font-display);font-size:16px;font-weight:600;flex:1;}
-    .topbar-sub{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:#8992A0;display:block;}
-    .topbar-name{font-size:13px;color:#cbd5e1;}
+    .topbar-sub{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;color:var(--text-3);display:block;}
+    .topbar-name{font-size:13px;color:var(--faint);}
     .btn-topbar{background:rgba(255,255,255,.12);color:#fff;border:none;border-radius:7px;padding:6px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:background .2s;}
     .btn-topbar:hover{background:rgba(255,255,255,.22);}
     .btn-back{background:rgba(255,255,255,.12);}
 
     /* ── Page content ── */
     .page-body{max-width:900px;margin:0 auto;padding:28px 20px;}
-    .page-heading{font-family:var(--font-display);font-size:24px;font-weight:600;color:var(--ink);margin-bottom:6px;letter-spacing:-.01em;}
+    .page-heading{font-family:var(--font-display);font-size:24px;font-weight:600;color:var(--text);margin-bottom:6px;letter-spacing:-.01em;}
     .page-sub{font-size:13px;color:var(--slate);margin-bottom:24px;}
 
     /* ── Session cards ── */
     .session-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 22px;display:flex;align-items:center;gap:16px;cursor:pointer;border:1.5px solid transparent;transition:border-color .18s,box-shadow .18s;margin-bottom:12px;}
-    .session-card:hover{border-color:var(--accent);box-shadow:0 4px 20px rgba(37,99,235,.13);}
-    .session-num{background:var(--navy);color:#fff;border-radius:10px;min-width:52px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:700;line-height:1.2;}
+    .session-card:hover{border-color:var(--primary);box-shadow:0 4px 20px rgba(37,99,235,.13);}
+    .session-num{background:var(--solid);color:#fff;border-radius:10px;min-width:52px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:700;line-height:1.2;}
     .session-num span{font-size:17px;}
     .session-info{flex:1;}
-    .session-info h3{font-size:15px;font-weight:700;color:var(--navy);margin-bottom:3px;}
-    .session-info p{font-size:12px;color:#64748b;}
-    .session-modified{font-size:11px;color:#94a3b8;white-space:nowrap;}
-    .session-arrow{color:#94a3b8;}
-    .btn-del-session{background:none;border:1px solid #fca5a5;color:#ef4444;border-radius:7px;padding:5px 10px;font-size:12px;cursor:pointer;flex-shrink:0;transition:all .15s;}
-    .btn-del-session:hover{background:#fef2f2;border-color:#ef4444;}
+    .session-info h3{font-size:15px;font-weight:700;color:var(--heading);margin-bottom:3px;}
+    .session-info p{font-size:12px;color:var(--text-3);}
+    .session-modified{font-size:12px;color:var(--text-3);white-space:nowrap;}
+    .session-arrow{color:var(--text-3);}
+    .btn-del-session{background:none;border:1px solid var(--bad-line);color:var(--bad);border-radius:7px;padding:5px 10px;font-size:12px;cursor:pointer;flex-shrink:0;transition:all .15s;}
+    .btn-del-session:hover{background:var(--bad-bg);border-color:var(--bad-fill);}
 
     /* ── Section panels ── */
     .section-panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:20px;}
-    .section-header{background:var(--navy);color:#fff;padding:13px 20px;display:flex;align-items:center;justify-content:space-between;border-radius:var(--radius) var(--radius) 0 0;}
+    .section-header{background:var(--solid);color:#fff;padding:13px 20px;display:flex;align-items:center;justify-content:space-between;border-radius:var(--radius) var(--radius) 0 0;}
     .section-header h2{font-size:14px;font-weight:700;margin:0;}
-    .section-header small{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:#8992A0;display:block;margin-top:2px;}
+    .section-header small{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;color:var(--text-3);display:block;margin-top:2px;}
     .section-body{padding:16px 20px;}
-    .entry-item{background:#FAFBFB;border:1px solid var(--line-soft);border-radius:9px;padding:13px 16px;margin-bottom:10px;display:flex;align-items:flex-start;gap:12px;}
-    .entry-num{background:var(--accent);color:#fff;border-radius:6px;width:32px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;margin-top:2px;}
+    .entry-item{background:var(--surface-2);border:1px solid var(--line-soft);border-radius:9px;padding:13px 16px;margin-bottom:10px;display:flex;align-items:flex-start;gap:12px;}
+    .entry-num{background:var(--primary);color:#fff;border-radius:6px;width:32px;height:24px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;margin-top:2px;}
     .entry-content{flex:1;min-width:0;}
-    .entry-type-badge{font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--teal);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px;}
-    .entry-preview{font-size:13px;color:#334155;line-height:1.5;}
+    .entry-type-badge{font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--teal);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px;}
+    .entry-preview{font-size:13px;color:var(--text-2);line-height:1.5;}
     .entry-actions{display:flex;gap:6px;flex-shrink:0;}
-    .btn-entry{background:none;border:1px solid #e2e8f0;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;color:#64748b;transition:all .15s;}
-    .btn-entry.edit:hover{border-color:var(--accent);color:var(--accent);}
-    .btn-entry.del:hover{border-color:#ef4444;color:#ef4444;}
-    .empty-section{text-align:center;padding:24px;color:#94a3b8;font-size:13px;}
+    .btn-entry{background:none;border:1px solid var(--hairline);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;color:var(--text-3);transition:all .15s;}
+    .btn-entry.edit:hover{border-color:var(--primary);color:var(--link);}
+    .btn-entry.del:hover{border-color:var(--bad-fill);color:var(--bad);}
+    .empty-section{text-align:center;padding:24px;color:var(--text-3);font-size:13px;}
 
     /* ── Add entry dropdown ── */
     .add-entry-wrap{position:relative;display:inline-block;}
-    .add-entry-menu{position:absolute;top:calc(100% + 6px);left:0;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:150;min-width:230px;padding:6px 0;display:none;}
+    .add-entry-menu{position:absolute;top:calc(100% + 6px);left:0;background:var(--surface);border:1px solid var(--hairline);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:150;min-width:230px;padding:6px 0;display:none;}
     .add-entry-menu.open{display:block;}
-    .add-entry-item{padding:9px 16px;font-size:13px;cursor:pointer;color:#334155;display:flex;flex-direction:column;gap:2px;transition:background .12s;}
-    .add-entry-item:hover{background:#f1f5f9;}
-    .add-entry-item small{font-size:11px;color:#94a3b8;}
-    .privacy-note{background:var(--accent-dim);border:1px solid #bcdcd7;border-radius:8px;padding:10px 14px;font-size:12px;color:#0C635D;margin-top:8px;}
+    .add-entry-item{padding:9px 16px;font-size:13px;cursor:pointer;color:var(--text-2);display:flex;flex-direction:column;gap:2px;transition:background .12s;}
+    .add-entry-item:hover{background:var(--surface-2);}
+    .add-entry-item small{font-size:12px;color:var(--text-3);}
+    .privacy-note{background:var(--tint);border:1px solid var(--tint-line);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--link-strong);margin-top:8px;}
 
     /* ── Export screen ── */
     .export-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:28px;}
-    .export-label{font-size:12px;font-weight:600;color:#475569;margin-bottom:5px;display:block;}
-    .export-input{width:100%;padding:9px 13px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;}
-    .export-input:focus{outline:none;border-color:var(--accent);}
-    .modified-stamp{background:#f1f5f9;border-radius:8px;padding:10px 14px;font-size:12.5px;color:#475569;margin-top:4px;}
-    .modified-stamp strong{color:var(--navy);}
+    .export-label{font-size:12px;font-weight:600;color:var(--text-2);margin-bottom:5px;display:block;}
+    .export-input{width:100%;padding:9px 13px;border:1.5px solid var(--hairline);border-radius:8px;font-size:14px;}
+    .export-input:focus{outline:none;border-color:var(--primary);}
+    .modified-stamp{background:var(--surface-2);border-radius:8px;padding:10px 14px;font-size:12.5px;color:var(--text-2);margin-top:4px;}
+    .modified-stamp strong{color:var(--heading);}
     .btn-export{padding:12px 28px;border:none;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .2s;}
-    .btn-export.pdf{background:#dc2626;color:#fff;}
-    .btn-export.pdf:hover{background:#b91c1c;}
+    .btn-export.pdf{background:var(--bad-fill);color:#fff;}
+    .btn-export.pdf:hover{background:var(--bad-fill);}
     .btn-export.word{background:var(--teal);color:#fff;}
-    .btn-export.word:hover{background:#0C635D;}
+    .btn-export.word:hover{background:var(--primary-hover);}
     .btn-export:disabled{opacity:.55;cursor:not-allowed;}
 
     /* ── Modal ── */
     .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:none;align-items:center;justify-content:center;padding:16px;}
     .modal-overlay.open{display:flex;}
-    .modal-box{background:#fff;border-radius:16px;width:100%;max-width:620px;max-height:90vh;overflow-y:auto;box-shadow:0 16px 60px rgba(0,0,0,.3);}
-    .modal-header{background:var(--navy);color:#fff;padding:16px 22px;border-radius:16px 16px 0 0;display:flex;align-items:center;justify-content:space-between;}
+    .modal-box{background:var(--surface);border-radius:16px;width:100%;max-width:620px;max-height:90vh;overflow-y:auto;box-shadow:0 16px 60px rgba(0,0,0,.3);}
+    .modal-header{background:var(--solid);color:#fff;padding:16px 22px;border-radius:16px 16px 0 0;display:flex;align-items:center;justify-content:space-between;}
     .modal-header h3{font-size:15px;font-weight:700;margin:0;}
     .modal-close{background:none;border:none;color:#fff;font-size:20px;cursor:pointer;line-height:1;}
     .modal-body{padding:22px;}
-    .modal-footer{padding:16px 22px;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end;gap:10px;}
+    .modal-footer{padding:16px 22px;border-top:1px solid var(--hairline-2);display:flex;justify-content:flex-end;gap:10px;}
     .form-group{margin-bottom:16px;}
-    .form-label{font-size:12px;font-weight:600;color:#475569;margin-bottom:5px;display:block;}
-    .form-control{width:100%;padding:9px 13px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:13.5px;font-family:inherit;}
-    .form-control:focus{outline:none;border-color:var(--accent);}
+    .form-label{font-size:12px;font-weight:600;color:var(--text-2);margin-bottom:5px;display:block;}
+    .form-control{width:100%;padding:9px 13px;border:1.5px solid var(--hairline);border-radius:8px;font-size:13.5px;font-family:inherit;}
+    .form-control:focus{outline:none;border-color:var(--primary);}
     textarea.form-control{resize:vertical;min-height:72px;}
-    .form-hint{font-size:11px;color:#94a3b8;margin-top:4px;}
+    .form-hint{font-size:12px;color:var(--text-3);margin-top:4px;}
     .translate-row{display:flex;gap:8px;align-items:flex-start;}
     .translate-row textarea{flex:1;}
-    .btn-translate{background:var(--navy);color:#fff;border:none;border-radius:7px;padding:8px 12px;font-size:12px;cursor:pointer;white-space:nowrap;margin-top:0;display:flex;align-items:center;gap:5px;transition:background .2s;}
-    .btn-translate:hover{background:var(--navy2);}
+    .btn-translate{background:var(--solid);color:#fff;border:none;border-radius:7px;padding:8px 12px;font-size:12px;cursor:pointer;white-space:nowrap;margin-top:0;display:flex;align-items:center;gap:5px;transition:background .2s;}
+    .btn-translate:hover{background:var(--solid-2);}
     .btn-translate:disabled{opacity:.5;cursor:not-allowed;}
-    .jury-row{background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:13px;margin-bottom:10px;}
-    .jury-row h5{font-size:12px;font-weight:700;color:var(--navy);margin-bottom:8px;}
+    .jury-row{background:var(--surface-2);border:1px solid var(--hairline);border-radius:9px;padding:13px;margin-bottom:10px;}
+    .jury-row h5{font-size:12px;font-weight:700;color:var(--heading);margin-bottom:8px;}
     .jury-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
     .bullet-item{display:flex;gap:8px;margin-bottom:8px;align-items:center;}
     .bullet-item input{flex:1;}
-    .btn-rm{background:none;border:1px solid #fca5a5;color:#ef4444;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;}
-    .btn-add-line{background:none;border:1.5px dashed #cbd5e1;color:#64748b;border-radius:7px;padding:7px 14px;font-size:12px;cursor:pointer;width:100%;margin-top:4px;transition:all .15s;}
-    .btn-add-line:hover{border-color:var(--accent);color:var(--accent);}
-    .author-chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-dim);border:1px solid #bcdcd7;border-radius:20px;padding:4px 10px;font-size:12px;color:#0C635D;margin:3px;}
-    .chip-rm{background:none;border:none;cursor:pointer;color:#6fb3ab;font-size:14px;line-height:1;}
+    .btn-rm{background:none;border:1px solid var(--bad-line);color:var(--bad);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;}
+    .btn-add-line{background:none;border:1.5px dashed var(--faint);color:var(--text-3);border-radius:7px;padding:7px 14px;font-size:12px;cursor:pointer;width:100%;margin-top:4px;transition:all .15s;}
+    .btn-add-line:hover{border-color:var(--primary);color:var(--link);}
+    .author-chip{display:inline-flex;align-items:center;gap:6px;background:var(--tint);border:1px solid var(--tint-line);border-radius:20px;padding:4px 10px;font-size:12px;color:var(--link-strong);margin:3px;}
+    .chip-rm{background:none;border:none;cursor:pointer;color:var(--on-tint);font-size:14px;line-height:1;}
 
     /* ── Utility ── */
-    .btn-primary{background:var(--navy);color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:13.5px;font-weight:600;cursor:pointer;transition:background .2s;}
-    .btn-primary:hover{background:var(--navy2);}
-    .btn-secondary{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;border-radius:8px;padding:9px 18px;font-size:13.5px;cursor:pointer;}
-    .btn-green{background:#15803d;color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:13.5px;font-weight:600;cursor:pointer;}
-    .spinner{display:inline-block;width:16px;height:16px;border:2px solid #fff4;border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;}
+    .btn-primary{background:var(--solid);color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:13.5px;font-weight:600;cursor:pointer;transition:background .2s;}
+    .btn-primary:hover{background:var(--solid-2);}
+    .btn-secondary{background:var(--surface-2);color:var(--text-2);border:1px solid var(--hairline);border-radius:8px;padding:9px 18px;font-size:13.5px;cursor:pointer;}
+    .btn-green{background:var(--ok-fill);color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:13.5px;font-weight:600;cursor:pointer;}
+    .spinner{display:inline-block;width:16px;height:16px;border:2px solid #fff4;border-top-color:var(--surface);border-radius:50%;animation:spin .7s linear infinite;}
     @keyframes spin{to{transform:rotate(360deg);}}
     @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
     @media(max-width:576px){
@@ -179,60 +159,70 @@
     .mail-field{margin-bottom:13px;}
     .mail-field label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-soft);margin-bottom:5px;}
     .mail-field input,.mail-field textarea{width:100%;padding:9px 12px;border:1px solid var(--line);
-      border-radius:8px;font-family:var(--font-body);font-size:14px;color:var(--ink);background:#fff;}
+      border-radius:8px;font-family:var(--font-body);font-size:14px;color:var(--text);background:var(--surface);}
     .mail-field textarea{resize:vertical;line-height:1.55;}
     .mail-field textarea.mono,.mail-field input.mono{font-family:var(--font-mono);font-size:12.5px;}
-    .mail-field input:focus,.mail-field textarea:focus{outline:none;border-color:var(--accent);
-      box-shadow:0 0 0 3px var(--accent-dim);}
-    .mail-hint{font-size:11.5px;color:var(--slate-soft);margin-top:4px;}
+    .mail-field input:focus,.mail-field textarea:focus{outline:none;border-color:var(--primary);
+      box-shadow:0 0 0 3px var(--tint);}
+    .mail-hint{font-size:12px;color:var(--slate-soft);margin-top:4px;}
     .mail-row{display:flex;gap:12px;flex-wrap:wrap;}
     .mail-row > *{flex:1;min-width:180px;}
-    .mail-chip{font-family:var(--font-mono);font-size:11px;background:var(--accent-dim);color:var(--accent);
+    .mail-chip{font-family:var(--font-mono);font-size:12px;background:var(--tint);color:var(--link);
       border-radius:20px;padding:2px 9px;margin-left:5px;}
-    .mail-chip.bad{background:var(--rust-dim);color:var(--rust);}
-    .mail-link{background:none;border:none;color:var(--accent);font-size:11.5px;cursor:pointer;
+    .mail-chip.bad{background:var(--rust-dim);color:var(--bad);}
+    .mail-link{background:none;border:none;color:var(--link);font-size:12px;cursor:pointer;
       font-family:var(--font-body);padding:0;margin-left:8px;text-decoration:underline;}
     .mail-seg{display:inline-flex;background:var(--line-soft);border:1px solid var(--line);
       border-radius:9px;padding:3px;gap:3px;margin-bottom:8px;}
     .mail-seg button{border:none;background:transparent;border-radius:6px;padding:5px 13px;font-size:12.5px;
       font-weight:600;color:var(--slate);cursor:pointer;font-family:var(--font-body);}
-    .mail-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08);}
+    .mail-seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08);}
     .mail-switch{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--ink-soft);cursor:pointer;}
-    .mail-switch input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer;}
+    .mail-switch input{width:16px;height:16px;accent-color:var(--primary);cursor:pointer;}
     .mail-alert{border-radius:8px;padding:10px 13px;font-size:13px;margin-bottom:14px;display:none;line-height:1.5;}
-    .mail-alert.err{background:var(--rust-dim);color:var(--rust);border:1px solid #f0cfc6;display:block;}
-    .mail-alert.ok{background:var(--olive-dim);color:var(--olive);border:1px solid #cfe3c7;display:block;}
-    .mail-alert.warn{background:var(--amber-dim);color:#8a5e18;border:1px solid #edd9ad;display:block;}
-    .mail-alert.info{background:var(--accent-dim);color:var(--accent);border:1px solid #bfdedb;display:block;}
+    .mail-alert.err{background:var(--rust-dim);color:var(--bad);border:1px solid var(--bad-line);display:block;}
+    .mail-alert.ok{background:var(--olive-dim);color:var(--ok);border:1px solid var(--ok-line);display:block;}
+    .mail-alert.warn{background:var(--amber-dim);color:var(--warn);border:1px solid var(--warn-line);display:block;}
+    .mail-alert.info{background:var(--tint);color:var(--link);border:1px solid var(--tint-line);display:block;}
     #mail-preview{width:100%;height:600px;border:1px solid var(--line);border-radius:10px;background:#fff;}
     .mail-results{font-size:12.5px;margin-top:10px;}
     .mail-results div{padding:4px 0;border-bottom:1px dashed var(--line-soft);display:flex;gap:8px;align-items:baseline;}
     .mail-results div:last-child{border-bottom:none;}
-    .mail-results .em{font-family:var(--font-mono);font-size:11.5px;}
-    .mail-results .good{color:var(--olive);}
-    .mail-results .bad{color:var(--rust);}
+    .mail-results .em{font-family:var(--font-mono);font-size:12px;}
+    .mail-results .good{color:var(--ok);}
+    .mail-results .bad{color:var(--bad);}
     .mail-book{max-height:320px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:6px;}
     .mail-book label{display:flex;align-items:center;gap:9px;padding:6px 8px;font-size:13px;
       border-radius:6px;cursor:pointer;}
     .mail-book label:hover{background:var(--line-soft);}
     .mail-book .who{flex:1;}
-    .mail-book .em{font-family:var(--font-mono);font-size:11px;color:var(--slate);}
+    .mail-book .em{font-family:var(--font-mono);font-size:12px;color:var(--slate);}
   
     .mailbox-back{position:fixed;inset:0;background:rgba(16,24,38,.45);display:none;
       align-items:flex-start;justify-content:center;padding:44px 18px;overflow-y:auto;z-index:90;}
     .mailbox-back.open{display:flex;}
     .mailbox-card{background:var(--card);border-radius:var(--radius);box-shadow:0 20px 60px rgba(16,24,38,.25);
       width:100%;max-width:520px;padding:22px;}
+    @media (max-width: 576px) {
+      .page-body > .d-flex { flex-wrap: wrap; row-gap: 12px; }
+      .session-card { flex-wrap: wrap; padding: 16px; }
+      .session-info { flex: 1 1 60%; min-width: 0; }
+      .session-modified { order: 5; flex: 1 1 100%; }
+      .session-arrow { display: none; }
+    }
+    #scr-mail .page-body { max-width: 1240px; }
+    @media (min-width: 1200px) { #scr-mail .mail-cols { grid-template-columns: minmax(0, 1fr) 660px; } }
   </style>
+<link rel="stylesheet" href="/theme.css"/>
 </head>
-<body>
+<body data-app="meetings">
 
 <!-- ═══ LOGIN ═══════════════════════════════════════════════════════════════ -->
 <div id="scr-login" class="screen active">
   <div class="login-card">
     <img src="https://usif-3jra.github.io/epme-study-plan/assets/logo_ECE.png" alt="BAU" class="login-logo"/>
-    <p class="login-title">Department Meeting Organizer</p>
-    <p class="login-sub">ECE Department — Faculty of Engineering — Beirut Arab University</p>
+    <h1 class="login-title">Department Meeting Organizer</h1>
+    <p class="login-sub">ECE Department — Faculty of Engineering<br>Beirut Arab University</p>
     <label class="login-label" for="inp-id">Supervisor ID</label>
     <input id="inp-id" type="text" class="login-input" placeholder="e.g. F20170170" autocomplete="username" style="margin-bottom:12px;"/>
     <label class="login-label" for="inp-pw">Password</label>
@@ -247,10 +237,12 @@
 <!-- ═══ DASHBOARD ════════════════════════════════════════════════════════════ -->
 <div id="scr-dash" class="screen">
   <div class="topbar">
-    <img src="https://usif-3jra.github.io/epme-study-plan/assets/logo_w.png" alt="BAU" class="topbar-logo" onerror="this.style.display='none'"/>
+    <img src="/logo_w.png" alt="BAU" class="topbar-logo" onerror="this.style.display='none'"/>
+    <div class="topbar-sep"></div>
     <div style="flex:1">
+      <div class="topbar-univ">Beirut Arab University</div>
       <div class="topbar-title">Meeting Organizer</div>
-      <span class="topbar-sub">ECE Department — BAU &middot; v04-23-10-2026 R01</span>
+      <span class="topbar-sub">ECE Department &middot; v05-23-12-2026 R09</span>
     </div>
     <span class="topbar-name" id="dash-sup-name"></span>
     <button class="btn-topbar" onclick="Auth.logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
@@ -271,7 +263,7 @@
       </div>
     </div>
     <div id="session-list">
-      <div class="text-center py-5 text-secondary"><div class="spinner" style="border-top-color:var(--accent);border-color:#e2e8f0;border-top-color:var(--accent);width:28px;height:28px;"></div><p class="mt-3 small">Loading sessions…</p></div>
+      <div class="text-center py-5 text-secondary"><div class="spinner" style="border-top-color:var(--primary);border-color:var(--hairline);border-top-color:var(--primary);width:28px;height:28px;"></div><p class="mt-3 small">Loading sessions…</p></div>
     </div>
   </div>
 </div>
@@ -285,16 +277,16 @@
       <span class="topbar-sub" id="sess-topbar-sub"></span>
     </div>
     <div style="text-align:right;margin-right:14px;line-height:1.5;min-width:0;flex-shrink:1;">
-      <div id="sess-info-date" style="font-size:11px;color:#cbd5e1;white-space:nowrap;"></div>
-      <div id="sess-info-modified" style="font-size:10px;color:#94a3b8;white-space:nowrap;"></div>
-      <div id="sess-poll-indicator" style="display:none;font-size:9px;color:#4ade80;white-space:nowrap;"><span style="display:inline-block;width:6px;height:6px;background:#4ade80;border-radius:50%;margin-right:3px;vertical-align:middle;animation:pulse 2s ease-in-out infinite;"></span>Live</div>
+      <div id="sess-info-date" style="font-size:12px;color:var(--bar-fg);white-space:nowrap;"></div>
+      <div id="sess-info-modified" style="font-size:12px;color:var(--bar-fg2);white-space:nowrap;"></div>
+      <div id="sess-poll-indicator" style="display:none;font-size:12px;color:var(--bar-fg);white-space:nowrap;"><span style="display:inline-block;width:6px;height:6px;background:#4ade80;border-radius:50%;margin-right:3px;vertical-align:middle;animation:pulse 2s ease-in-out infinite;"></span>Live</div>
     </div>
     <button class="btn-topbar" style="flex-shrink:0;display:none;" id="btn-export-report" onclick="Export.open()"><i class="fas fa-download me-1"></i> Export Report</button>
     <button class="btn-topbar" style="flex-shrink:0;" onclick="Auth.logout()" title="Logout"><i class="fas fa-sign-out-alt"></i></button>
   </div>
   <div class="page-body">
-    <div id="sess-new-entry-banner" style="display:none;background:#fef3c7;border:1px solid #fbbf24;border-radius:8px;padding:8px 14px;font-size:12.5px;color:#92400e;margin-bottom:10px;display:none!important;">
-      <i class="fas fa-bell me-1"></i> New entries have been added. <button onclick="Session.refreshEntries()" style="background:none;border:none;color:#b45309;font-weight:700;cursor:pointer;text-decoration:underline;padding:0;">Refresh list</button>
+    <div id="sess-new-entry-banner" style="display:none;background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:8px;padding:8px 14px;font-size:12.5px;color:var(--warn-strong);margin-bottom:10px;display:none!important;">
+      <i class="fas fa-bell me-1"></i> New entries have been added. <button onclick="Session.refreshEntries()" style="background:none;border:none;color:var(--warn);font-weight:700;cursor:pointer;text-decoration:underline;padding:0;">Refresh list</button>
     </div>
     <div class="privacy-note mb-3"><i class="fas fa-lock me-1"></i> Your entries are <strong>private</strong> until the report is downloaded. All members' entries are combined at export time.</div>
 
@@ -378,8 +370,10 @@
 <!-- ═══ EMAIL COMPOSER ════════════════════════════════════════════════════════ -->
 <div id="scr-mail" class="screen">
   <div class="topbar">
-    <img src="https://usif-3jra.github.io/epme-study-plan/assets/logo_w.png" alt="BAU" class="topbar-logo" onerror="this.style.display='none'"/>
+    <img src="/logo_w.png" alt="BAU" class="topbar-logo" onerror="this.style.display='none'"/>
+    <div class="topbar-sep"></div>
     <div style="flex:1">
+      <div class="topbar-univ">Beirut Arab University</div>
       <div class="topbar-title">Send Email</div>
       <span class="topbar-sub">ECE Department — BAU</span>
     </div>
@@ -444,7 +438,7 @@
               </div>
             </div>
             <div class="mail-field">
-              <label for="mail-footer">Footer line <span style="font-weight:400;color:#8A939B">(optional)</span></label>
+              <label for="mail-footer">Footer line <span style="font-weight:400;color:var(--text-3)">(optional)</span></label>
               <input type="text" id="mail-footer" oninput="Mailer.touch()" placeholder="Leave blank for the default"/>
             </div>
           </div>
@@ -491,11 +485,11 @@
         </div>
         <div class="col-md-4">
           <label class="export-label">Meeting Date</label>
-          <input type="date" id="exp-date" class="export-input" onchange="Export.saveDetails()"/>
+          <input type="date" id="exp-date" class="export-input" onchange="Export.onDetailsChange()"/>
         </div>
         <div class="col-md-4">
           <label class="export-label">Meeting Time</label>
-          <input type="time" id="exp-time" class="export-input" onchange="Export.saveDetails()"/>
+          <input type="time" id="exp-time" class="export-input" onchange="Export.onDetailsChange()"/>
         </div>
       </div>
       <div class="mb-4">
@@ -509,7 +503,7 @@
           <i class="fas fa-file-word"></i> Export Word
         </button>
       </div>
-      <p class="mt-3" style="font-size:12px;color:#94a3b8;"><i class="fas fa-info-circle me-1"></i>The report aggregates all members' entries. Entries are ordered by submission time within each section.</p>
+      <p class="mt-3" style="font-size:12px;color:var(--text-3);"><i class="fas fa-info-circle me-1"></i>The report aggregates all members' entries. Entries are ordered by submission time within each section.</p>
     </div>
   </div>
 </div>
@@ -522,14 +516,14 @@
       <button class="modal-close" onclick="el('create-session-modal').classList.remove('open')">×</button>
     </div>
     <div class="modal-body">
-      <p style="font-size:13px;color:#64748b;margin-bottom:16px;">You can set the meeting date and time now, or fill them in later from the Export screen.</p>
+      <p style="font-size:13px;color:var(--text-3);margin-bottom:16px;">You can set the meeting date and time now, or fill them in later from the Export screen.</p>
       <div class="row g-3">
         <div class="col-md-6">
-          <label class="export-label">Meeting Date <span style="font-weight:400;color:#94a3b8;">(optional)</span></label>
+          <label class="export-label">Meeting Date <span style="font-weight:400;color:var(--text-3);">(optional)</span></label>
           <input type="date" id="new-sess-date" class="export-input"/>
         </div>
         <div class="col-md-6">
-          <label class="export-label">Meeting Time <span style="font-weight:400;color:#94a3b8;">(optional)</span></label>
+          <label class="export-label">Meeting Time <span style="font-weight:400;color:var(--text-3);">(optional)</span></label>
           <input type="time" id="new-sess-time" class="export-input"/>
         </div>
       </div>
@@ -550,7 +544,7 @@
       <h3><i class="fas fa-user-shield me-2"></i>Manage Meeting Delegates</h3>
       <button class="modal-close" onclick="Delegates.close()">×</button>
     </div>
-    <div class="modal-body" id="delegate-body"><div class="text-center py-4"><div class="spinner" style="border-top-color:var(--accent);border-color:#e2e8f0;width:24px;height:24px;margin:auto;"></div></div></div>
+    <div class="modal-body" id="delegate-body"><div class="text-center py-4"><div class="spinner" style="border-top-color:var(--primary);border-color:var(--hairline);width:24px;height:24px;margin:auto;"></div></div></div>
     <div class="modal-footer">
       <button class="btn-secondary" onclick="Delegates.close()">Close</button>
       <button class="btn-primary" onclick="Delegates.save()">Save Changes</button>
@@ -822,7 +816,7 @@ const Mailer = {
       el('mail-results').innerHTML =
         r.sent.map(e => '<div><span class="good">&#10003;</span><span class="em">' + e + '</span></div>').join('') +
         r.failed.map(f => '<div><span class="bad">&#10007;</span><span class="em">' + f.email +
-          '</span><span style="color:var(--rust)">' + f.error + '</span></div>').join('');
+          '</span><span style="color:var(--bad)">' + f.error + '</span></div>').join('');
     } catch (e) {
       this.note('Could not reach the server: ' + (e.message || e), 'err');
     } finally { btn.disabled = false; }
@@ -847,12 +841,12 @@ const Mailer = {
     const r = await api('mailHistory', Auth.token, false);
     if (!r.success) { this.note(r.message, 'err'); return; }
     const rows = r.items.map(i =>
-      '<div style="padding:8px 0;border-bottom:1px dashed #e2e8f0;">' +
+      '<div style="padding:8px 0;border-bottom:1px dashed var(--hairline);">' +
       '<div style="font-size:13px;font-weight:600;">' + (i.subject || '(no subject)') + '</div>' +
-      '<div style="font-size:11.5px;color:#55606B;margin-top:2px;">' +
+      '<div style="font-size:12px;color:var(--text-3);margin-top:2px;">' +
       new Date(i.at).toLocaleString() + ' · by ' + i.by + ' · ' + i.sent + ' sent' +
       (i.failed ? ', ' + i.failed + ' failed' : '') + '</div>' +
-      '<div style="font-size:11px;color:#8A939B;font-family:var(--font-mono);margin-top:3px;' +
+      '<div style="font-size:12px;color:var(--text-3);font-family:var(--font-mono);margin-top:3px;' +
       'word-break:break-all;">' + i.recipients + '</div></div>').join('');
     MailBox.show(r.isAdmin ? 'Email history — everyone' : 'Your sent messages',
       '<div style="max-height:400px;overflow-y:auto;">' +
@@ -951,7 +945,7 @@ const Dashboard = {
       <button class="btn-primary" onclick="Dashboard.createSession()"><i class="fas fa-plus me-1"></i> New Session</button>`;
     const list = el('session-list');
     if (!Dashboard.sessions.length) {
-      list.innerHTML='<div class="empty-section" style="padding:40px;"><i class="fas fa-calendar-plus fa-2x mb-3 d-block" style="color:#cbd5e1;"></i>No sessions yet. Click "New Session" to start.</div>';
+      list.innerHTML='<div class="empty-section" style="padding:40px;"><i class="fas fa-calendar-plus fa-2x mb-3 d-block" style="color:var(--faint);"></i>No sessions yet. Click "New Session" to start.</div>';
       return;
     }
     list.innerHTML = Dashboard.sessions.map(s=>{
@@ -1010,7 +1004,7 @@ const Dashboard = {
 const Delegates = {
   async open() {
     el('delegate-modal').classList.add('open');
-    el('delegate-body').innerHTML='<div class="text-center py-4"><div class="spinner" style="border-top-color:var(--accent);border-color:#e2e8f0;width:24px;height:24px;margin:auto;"></div></div>';
+    el('delegate-body').innerHTML='<div class="text-center py-4"><div class="spinner" style="border-top-color:var(--primary);border-color:var(--hairline);width:24px;height:24px;margin:auto;"></div></div>';
     const [supR,delR] = await Promise.all([api('getMeetingSupervisors',Auth.token), api('getMeetingDelegates',Auth.token)]);
     if (!supR.success||!delR.success){const msg=(delR.message||supR.message||'Server error');el('delegate-body').innerHTML=`<p class="text-danger p-3">Failed to load data.<br><small style="opacity:.75">${esc(msg)}</small></p>`;return;}
     const delegateSet=new Set(delR.delegates.map(d=>d.supervisor_id));
@@ -1018,10 +1012,10 @@ const Delegates = {
       <p class="form-hint mb-3">Delegates can view, edit, and delete all members' entries. They can also add entries on behalf of other supervisors.</p>
       <div style="max-height:360px;overflow-y:auto;">
         ${supR.supervisors.map(s=>`
-          <div class="d-flex align-items-center gap-2 mb-2 px-2 py-2" style="border:1px solid #e2e8f0;border-radius:8px;">
+          <div class="d-flex align-items-center gap-2 mb-2 px-2 py-2" style="border:1px solid var(--hairline);border-radius:8px;">
             <input type="checkbox" id="del-${esc(s.supervisor_id)}" value="${esc(s.supervisor_id)}" ${delegateSet.has(s.supervisor_id)?'checked':''} style="width:16px;height:16px;cursor:pointer;flex-shrink:0;"/>
             <label for="del-${esc(s.supervisor_id)}" style="cursor:pointer;flex:1;margin:0;font-size:13px;">
-              <strong>${esc(s.name)}</strong><span style="font-size:11px;color:#64748b;margin-left:8px;">${esc(s.program||'')}</span>
+              <strong>${esc(s.name)}</strong><span style="font-size:12px;color:var(--text-3);margin-left:8px;">${esc(s.program||'')}</span>
             </label>
           </div>`).join('')}
       </div>`;
@@ -1062,7 +1056,7 @@ const Session = {
       ? await api('getAllSessionEntries',Auth.token,sessionId)
       : await api('getMySessionEntries',Auth.token,sessionId);
     if (isSuperUser && !r.success) {
-      ['A','B','C'].forEach(s=>{ el('entries-'+s).innerHTML=`<div class="empty-section" style="color:#ef4444;"><i class="fas fa-exclamation-circle fa-lg mb-2 d-block"></i>${esc(r.message||'Could not load all entries.')}</div>`; });
+      ['A','B','C'].forEach(s=>{ el('entries-'+s).innerHTML=`<div class="empty-section" style="color:var(--bad);"><i class="fas fa-exclamation-circle fa-lg mb-2 d-block"></i>${esc(r.message||'Could not load all entries.')}</div>`; });
       return;
     }
     Session.entries = r.success ? (r.entries||[]) : [];
@@ -1131,7 +1125,7 @@ const Session = {
         let byLine = '';
         if (isSuperUser && e.actual_supervisor_name) {
           const attrName = d.__attributedName;
-          byLine = `<div style="font-size:10px;color:#94a3b8;margin-top:3px;">` +
+          byLine = `<div style="font-size:12px;color:var(--text-3);margin-top:3px;">` +
             `By: ${esc(e.actual_supervisor_name)}` +
             (attrName && attrName !== e.actual_supervisor_name ? ` → On behalf of: <strong>${esc(attrName)}</strong>` : '') +
             `</div>`;
@@ -1246,7 +1240,7 @@ const Modal = {
         return studentFields;
 
       case 'master_defense': case 'phd_defense':
-        return studentFields+`<hr style="margin:16px 0;border-color:#e2e8f0;"><p class="form-label mb-2" style="font-size:13px;font-weight:700;color:var(--navy);">Proposed Jury</p>`+juryMembers;
+        return studentFields+`<hr style="margin:16px 0;border-color:var(--hairline);"><p class="form-label mb-2" style="font-size:13px;font-weight:700;color:var(--heading);">Proposed Jury</p>`+juryMembers;
 
       case 'student_other': case 'event':
         return `<div class="form-group"><label class="form-label">Description *</label><textarea class="form-control" id="f-text" style="min-height:120px;">${esc(d.text||'')}</textarea></div>`;
@@ -1487,28 +1481,86 @@ const Export = {
     Export.loadSession(id);
   },
 
-  loadSession(id) {
-    const s=Export.allSessions.find(x=>x.id===id);
-    if (!s) return;
-    el('exp-date').value=s.meeting_date?String(s.meeting_date).split('T')[0]:'';
-    el('exp-time').value=s.meeting_time?String(s.meeting_time).substring(0,5):'';
-    el('exp-modified').textContent=fmtModified(s.last_modified_at);
+  // Date and time of a session in the form's own format
+  _details(s) {
+    return {
+      date: s.meeting_date?String(s.meeting_date).split('T')[0]:'',
+      time: s.meeting_time?String(s.meeting_time).substring(0,5):''
+    };
   },
 
-  async saveDetails() {
+  // Show a session's details and remember them, so only a real edit is saved
+  _fill(s) {
+    const d=Export._details(s);
+    el('exp-date').value=d.date;
+    el('exp-time').value=d.time;
+    el('exp-modified').textContent=fmtModified(s.last_modified_at);
+    Export._loaded=d;
+  },
+
+  // The latest copy of a session from the server, also kept in the local list
+  async _fetchLatest(id) {
+    const r=await api('getMeetingSessions',Auth.token);
+    if (!r.success) throw new Error(r.message||'Could not read the latest meeting details.');
+    const fresh=(r.sessions||[]).find(x=>x.id===id);
+    const s=Export.allSessions.find(x=>x.id===id);
+    if (fresh&&s) Object.assign(s,fresh);
+    return fresh;
+  },
+
+  async loadSession(id) {
+    const s=Export.allSessions.find(x=>x.id===id);
+    if (!s) return;
+    Export._fill(s);
+    // Someone else may have changed the date since this list was loaded
+    const inputs=[el('exp-date'),el('exp-time')];
+    inputs.forEach(i=>i.disabled=true);
+    let fresh=null;
+    try { fresh=await Export._fetchLatest(id); } catch {}
+    if (Export.currentSessionId!==id) return; // another session was picked meanwhile
+    if (fresh) Export._fill(fresh);
+    inputs.forEach(i=>i.disabled=false);
+  },
+
+  // Saves only what was edited here; an untouched field keeps the server's value.
+  // Saves run one after another, so an export waits for an edit just made.
+  saveDetails() {
     const id=Export.currentSessionId||Session.id;
-    const date=el('exp-date').value||null;
-    const time=el('exp-time').value||null;
-    await api('updateSessionDetails',Auth.token,id,date,time);
-    // Update local cache
-    const s=Dashboard.sessions.find(x=>x.id===id);
-    if (s){s.meeting_date=date;s.meeting_time=time;}
+    const date=el('exp-date').value, time=el('exp-time').value;
+    const was=Export._loaded||{date:'',time:''};
+    const dateEdited=date!==was.date, timeEdited=time!==was.time;
+    const run=async()=>{
+      if (!dateEdited&&!timeEdited) return;
+      const latest=await Export._fetchLatest(id);
+      if (!latest) throw new Error('Could not read the latest meeting details. Please try again.');
+      const now=Export._details(latest);
+      const next={date:dateEdited?date:now.date, time:timeEdited?time:now.time};
+      const r=await api('updateSessionDetails',Auth.token,id,next.date||null,next.time||null);
+      if (!r.success) throw new Error(r.message||'Could not save the meeting date.');
+      const s=Export.allSessions.find(x=>x.id===id);
+      if (s){s.meeting_date=next.date||null;s.meeting_time=next.time||null;}
+      if (Export.currentSessionId!==id) return;
+      // Leave a field alone if it was edited again while this save was running
+      if (el('exp-date').value===date) el('exp-date').value=next.date;
+      if (el('exp-time').value===time) el('exp-time').value=next.time;
+      Export._loaded=next;
+    };
+    const p=(Export._saving||Promise.resolve()).catch(()=>{}).then(run);
+    Export._saving=p;
+    return p;
+  },
+
+  onDetailsChange() {
+    Export.saveDetails().catch(err=>alert(err.message));
   },
 
   async getReportData() {
     const id=Export.currentSessionId||Session.id;
-    await Export.saveDetails();
+    await (Export._saving||Promise.resolve()).catch(()=>{});
+    try { await Export.saveDetails(); } catch(err) { return {success:false,message:err.message}; }
     const r=await api('getReportData',Auth.token,id);
+    // The form shows the same date the report was made with
+    if (r.success&&Export.currentSessionId===id) Export._fill(r.session);
     return r;
   },
 
@@ -1860,9 +1912,9 @@ const Export = {
             if (line&&typeof line==='object'&&line.arabic){
               children.push(new D.Paragraph({
                 children:[new D.TextRun({text:line.arabic,size:20,color:'333333'})],
-                alignment:D.AlignmentType.RIGHT,
+                // In a right-to-left paragraph Word mirrors sides: LEFT is the leading edge, shown on the right
+                alignment:D.AlignmentType.LEFT,
                 bidirectional:true,
-                indent:{left:TAB_POS},
                 spacing:{after:60}
               }));
             } else if (li===0) {

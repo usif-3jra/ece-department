@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>ECE Department — Academic Portal</title>
+  <link rel="icon" type="image/png" href="https://usif-3jra.github.io/epme-study-plan/assets/Webpage%20logo.png"/>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/fonts/fonts.css"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { min-height: 100vh; display: flex; flex-direction: column; }
+
+    .portal { flex: 1; display: grid; place-items: center; padding: 32px 28px; background: var(--entry); }
+
+    /* Hub in the middle, systems wired to it on both sides */
+    .hub {
+      width: 100%; max-width: 1240px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 104px 268px 104px minmax(0, 1fr);
+      grid-template-rows: repeat(3, minmax(148px, auto));
+      row-gap: 18px;
+    }
+    .core {
+      position: relative; z-index: 1;
+      grid-column: 3; grid-row: 1 / 4; place-self: center;
+      width: 268px; height: 268px; border-radius: 50%;
+      background: var(--entry-2);
+      border: 3px solid var(--gold);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 26px; color: var(--entry-fg);
+    }
+    .core img { height: 62px; width: auto; margin-bottom: 14px; }
+    .core h1 { font-size: 21px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+    .core p { font-size: 14.5px; line-height: 1.45; color: var(--entry-fg2); margin-top: 6px; }
+
+    .wires { grid-row: 1 / 4; width: 100%; height: 100%; display: block; overflow: visible; }
+    .wires.l { grid-column: 2; }
+    .wires.r { grid-column: 4; }
+    .wires path {
+      fill: none; stroke-width: 2.5; vector-effect: non-scaling-stroke;
+      transition: stroke .2s var(--ease);
+    }
+    .wires.l path { stroke: var(--entry-wire); }
+    .wires.r path { stroke: var(--entry-line); stroke-dasharray: 5 6; }
+
+    .hub:has(.n1:is(:hover, :focus-visible)) .w1,
+    .hub:has(.n2:is(:hover, :focus-visible)) .w2,
+    .hub:has(.n3:is(:hover, :focus-visible)) .w3 { stroke: var(--gold); }
+
+    .node {
+      position: relative;
+      display: grid; align-items: center; gap: 18px;
+      padding: 18px 20px; border-radius: var(--r-lg);
+      color: inherit; text-decoration: none;
+    }
+    .live { grid-column: 1; grid-template-columns: minmax(0, 1fr) 64px; background: var(--surface); border: 2px solid var(--card-line, var(--surface));
+            transition: border-color .2s var(--ease), box-shadow .2s var(--ease); }
+    .live:hover, .live:focus-visible { border-color: var(--gold); outline: none; }
+    .soon { grid-column: 5; grid-template-columns: 64px minmax(0, 1fr); border: 1.5px dashed var(--entry-line); background: var(--entry); }
+    .n1, .s1 { grid-row: 1; } .n2, .s2 { grid-row: 2; } .n3, .s3 { grid-row: 3; }
+
+    .icon { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; }
+    .icon svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .live .icon { background: var(--primary); color: #fff; transition: background-color .2s var(--ease); }
+    .live:hover .icon, .live:focus-visible .icon { background: var(--solid); }
+    .soon .icon { border: 1.5px solid var(--entry-line); color: var(--entry-fg2); }
+
+    .node h2 { font-size: 18px; line-height: 1.3; font-weight: 700; letter-spacing: -.01em; }
+    .node p { font-size: 14.5px; line-height: 1.5; margin-top: 4px; }
+    .live h2 { color: var(--heading); }
+    .live p { color: var(--text-2); }
+    .soon h2 { color: var(--entry-fg); }
+    .soon p { color: var(--entry-fg2); }
+    .go { display: inline-flex; align-items: center; gap: 6px; margin-top: 9px; font-size: 14.5px; font-weight: 600; }
+    .live .go { color: var(--link); }
+    .live .go svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s var(--ease); }
+    .live:hover .go svg { transform: translateX(4px); }
+    .soon .go { color: var(--entry-accent); }
+
+    .footer {
+      display: flex; justify-content: center; align-items: center; gap: 8px 24px; flex-wrap: wrap;
+      padding: 14px 28px; font-size: 13.5px; color: var(--entry-fg2);
+      background: var(--entry); border-top: 1px solid var(--entry-line);
+    }
+    .footer-version { font-variant-numeric: tabular-nums; font-size: 12.5px; }
+
+    @media (max-width: 1080px) {
+      .hub { grid-template-columns: 1fr; grid-template-rows: none; max-width: 600px; row-gap: 14px; }
+      .hub > * { grid-column: 1 !important; grid-row: auto !important; }
+      .wires { display: none; }
+      .core { width: 100%; height: auto; border-radius: 14px; border-width: 0 0 3px; padding: 22px; margin-bottom: 6px; }
+      .live, .soon { grid-template-columns: 56px minmax(0, 1fr); }
+      .live .icon { order: -1; }
+      .icon { width: 56px; height: 56px; }
+      .portal { padding: 20px 16px 32px; }
+    }
+  </style>
+  <link rel="stylesheet" href="/theme.css"/>
+</head>
+<body data-app="portal">
+
+  <header class="topbar">
+    <img src="/logo_w.png" alt="" class="topbar-logo">
+    <div class="topbar-sep"></div>
+    <div>
+      <div class="topbar-univ">Beirut Arab University</div>
+      <div class="topbar-title">ECE Department</div>
+    </div>
+  </header>
+
+  <main class="portal">
+    <div class="hub">
+
+      <!-- ── Available systems ── -->
+      <a href="/fyp" class="node live n1" target="_blank" rel="noopener noreferrer">
+        <div>
+          <h2>FYP Management &amp; Grading</h2>
+          <p>Manage Final Year Projects, assign examiners, record grades, and compute ABET results</p>
+          <span class="go">Open System <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>
+        </div>
+        <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></span>
+      </a>
+
+      <a href="/meetings" class="node live n2" target="_blank" rel="noopener noreferrer">
+        <div>
+          <h2>Department Meeting Organizer</h2>
+          <p>Collaborate on meeting agendas, collect points from all members, and export professional reports</p>
+          <span class="go">Open System <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>
+        </div>
+        <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></span>
+      </a>
+
+      <a href="/ece-resources" class="node live n3" target="_blank" rel="noopener noreferrer">
+        <div>
+          <h2>ECE Department Resources</h2>
+          <p>Study plans and course catalogs for all ECE programs — EPME, CEE, CE, and BME</p>
+          <span class="go">Open Resources <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>
+        </div>
+        <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+      </a>
+
+      <!-- ── Hub ── -->
+      <svg class="wires l" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true">
+        <path class="w1" d="M118 118 H84 L30 46 H0"/>
+        <path class="w2" d="M100 150 H0"/>
+        <path class="w3" d="M118 182 H84 L30 254 H0"/>
+      </svg>
+      <div class="core">
+        <img src="/logo_w.png" alt="Beirut Arab University">
+        <h1>Academic Systems Portal</h1>
+        <p>Select a system to continue</p>
+      </div>
+      <svg class="wires r" viewBox="0 0 100 300" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M-18 118 H16 L70 46 H100"/>
+        <path d="M0 150 H100"/>
+        <path d="M-18 182 H16 L70 254 H100"/>
+      </svg>
+
+      <!-- ── Planned systems ── -->
+      <div class="node soon s1">
+        <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg></span>
+        <div>
+          <h2>In-Course Project Evaluation</h2>
+          <p>Assess student performance on course-integrated projects and deliverables</p>
+          <span class="go">Coming Soon</span>
+        </div>
+      </div>
+      <div class="node soon s2">
+        <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M12 12v.01M2 12a15.3 15.3 0 0 0 20 0"/></svg></span>
+        <div>
+          <h2>Internship Evaluation</h2>
+          <p>Manage and evaluate student internship programs and company reports</p>
+          <span class="go">Coming Soon</span>
+        </div>
+      </div>
+      <div class="node soon s3">
+        <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg></span>
+        <div>
+          <h2>Course File Evaluation</h2>
+          <p>Review, compile, and evaluate course documentation and accreditation files</p>
+          <span class="go">Coming Soon</span>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>Beirut Arab University &nbsp;·&nbsp; Faculty of Engineering &nbsp;·&nbsp; ECE Department &nbsp;·&nbsp; &copy; 2026</span>
+    <span class="footer-version">v05-23-12-2026 R05</span>
+  </footer>
+
+</body>
+</html>
