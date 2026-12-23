@@ -1,6 +1,6 @@
 {
   "name": "fyp-standalone-neonrenderbrevo",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
   "scripts": {
     "start": "node server.js"

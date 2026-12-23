@@ -48,6 +48,12 @@ app.get('/meetings', (req, res) => res.sendFile(path.join(__dirname, 'public', '
 app.get('/organizer', (req, res) => res.sendFile(path.join(__dirname, 'public', 'organizer', 'index.html')));
 
 // ── Static files (js, css, images, html pages) ───────────────────────────
+// Font files never change under the same name, so browsers may keep them for a year
+app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), {
+  setHeaders: (res, file) => {
+    if (file.endsWith('.woff2')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  }
+}));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ── Named routes for special pages ──────────────────────────────────────

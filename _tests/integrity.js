@@ -91,7 +91,7 @@ ck('every action the page calls exists',
 // ── build stamps must agree, or a half deploy goes unnoticed ──
 const apiBuild = (/const API_BUILD = '([^']+)'/.exec(api) || [])[1];
 const pageBuild = (/PAGE_BUILD: '([^']+)'/.exec(page) || [])[1];
-const stamps = [...new Set(page.match(/v04-\d{2}-\d{2}-\d{4} R\d{2}/g) || [])];
+const stamps = [...new Set(page.match(/v05-\d{2}-\d{2}-\d{4} R\d{2}/g) || [])];
 ck('API carries a build stamp', !!apiBuild, apiBuild);
 ck('page carries a build stamp', !!pageBuild, pageBuild);
 ck('API and page builds agree', apiBuild === pageBuild, { apiBuild, pageBuild });
