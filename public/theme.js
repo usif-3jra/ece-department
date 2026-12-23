@@ -3,11 +3,11 @@
    The choice is kept in this browser and followed by every open tab.
    Colours, fonts and shapes of each theme live in Part 1 of /theme.css. */
 (function () {
-  var DEFAULT = 'drafting';     // what people see until they choose for themselves
+  var DEFAULT = 'bau';          // what people see until they choose for themselves
   var KEY = 'ece-theme';
   var THEMES = [
-    { id: 'drafting',  name: 'Drafting Table', note: 'White, black and lime', fonts: ['inter-latin', 'manrope-latin'] },
     { id: 'bau',       name: 'BAU Classic',    note: 'Navy and gold', fonts: ['inter-latin'] },
+    { id: 'drafting',  name: 'Drafting Table', note: 'White, black and lime', fonts: ['inter-latin', 'manrope-latin'] },
     { id: 'sea',       name: 'Mediterranean',  note: 'Teal and coral, round', fonts: ['nunitosans-latin'] },
     { id: 'jacaranda', name: 'Jacaranda',      note: 'Purple, serif headings', fonts: ['sourcesans3-latin', 'sourceserif4-latin'] },
     { id: 'night',     name: 'Night Lab',      note: 'Dark, easy at night', fonts: ['redhattext-latin', 'redhatdisplay-latin'] },
