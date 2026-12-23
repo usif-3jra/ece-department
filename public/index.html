@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>FYP Management System</title>
   <link rel="icon" type="image/png" href="https://usif-3jra.github.io/epme-study-plan/assets/Webpage%20logo.png"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/fonts/fonts.css"/>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet"/>
   <link rel="stylesheet" href="/style.css"/>
+<link rel="stylesheet" href="/theme.css"/>
 </head>
-<body>
+<body data-app="fyp">
 
 <!-- ═══════════════════ LOGIN OVERLAY ═══════════════════ -->
 <div id="login-overlay">
@@ -20,7 +21,7 @@
       <img src="https://usif-3jra.github.io/epme-study-plan/assets/logo_ECE.png"
            alt="University Logo" class="login-logo"/>
     </div>
-    <div class="login-title">FYP Management System</div>
+    <h1 class="login-title">FYP Management System</h1>
     <div class="login-subtitle">Supervisor Portal — Please sign in to continue</div>
 
     <div class="mb-3">
@@ -49,16 +50,10 @@
       <span class="beta-badge">Beta</span>
     </a>
     <div class="d-flex justify-content-center gap-2 mt-3 flex-wrap">
-      <a href="/guidelines.html" target="_blank"
-         style="font-size:13px;color:#6b7280;text-decoration:none;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:8px;border:1px solid #e5e7eb;background:#f9fafb;transition:all .15s;"
-         onmouseover="this.style.background='#f0f4ff';this.style.borderColor='#93c5fd';this.style.color='#1d4ed8';"
-         onmouseout="this.style.background='#f9fafb';this.style.borderColor='#e5e7eb';this.style.color='#6b7280';">
+      <a href="/guidelines.html" target="_blank" class="login-link">
         <i class="fas fa-book-open"></i> User Guidelines
       </a>
-      <a href="https://mirror-logic.github.io/fyp-grading/FYP%20Grading%20and%20Rubrics.pdf" target="_blank"
-         style="font-size:13px;color:#6b7280;text-decoration:none;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:8px;border:1px solid #e5e7eb;background:#f9fafb;transition:all .15s;"
-         onmouseover="this.style.background='#fff7ed';this.style.borderColor='#fb923c';this.style.color='#c2410c';"
-         onmouseout="this.style.background='#f9fafb';this.style.borderColor='#e5e7eb';this.style.color='#6b7280';">
+      <a href="https://mirror-logic.github.io/fyp-grading/FYP%20Grading%20and%20Rubrics.pdf" target="_blank" class="login-link">
         <i class="fas fa-file-pdf"></i> Grading Rubric
       </a>
     </div>
@@ -72,7 +67,7 @@
 <header class="app-header">
   <div class="header-inner">
     <div class="logo-wrap">
-      <img src="https://usif-3jra.github.io/epme-study-plan/assets/logo_w.png"
+      <img src="/logo_w.png"
            alt="University Logo" class="header-logo"/>
       <div class="header-sep"></div>
       <div>
@@ -89,7 +84,7 @@
       </button>
       <button class="btn btn-sm btn-outline-light d-none admin-only-field position-relative" id="btn-view-feedback" data-bs-toggle="modal" data-bs-target="#modalFeedbackInbox" title="View user feedback" onclick="FeedbackInbox.load()">
         <i class="fas fa-inbox me-1"></i>Inbox
-        <span id="feedback-unread-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" style="font-size:9px;"></span>
+        <span id="feedback-unread-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" style="font-size:12px;"></span>
       </button>
       <button class="btn btn-sm btn-warning d-none" id="btn-manage-users" data-bs-toggle="modal" data-bs-target="#modalManageUsers" title="Manage Supervisor Credentials (Admin)">
         <i class="fas fa-users-cog me-1"></i>Manage Users
@@ -107,7 +102,7 @@
             <i class="fas fa-key me-2 text-primary"></i>Change Password
           </a></li>
           <li><hr class="dropdown-divider"/></li>
-          <li><span class="dropdown-item-text" style="font-family:monospace;font-size:10px;color:#94a3b8;">v04-23-10-2026 R01</span></li>
+          <li><span class="dropdown-item-text" style="font-family:monospace;font-size:12px;color:var(--text-3);">v05-23-12-2026 R09</span></li>
         </ul>
       </div>
       <button class="btn btn-sm btn-danger" onclick="Auth.logout()" title="Logout">
@@ -157,7 +152,7 @@
     <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-reg"  type="button"><i class="fas fa-plus-circle me-2"></i>Registration</button></li>
     <li class="nav-item"><button class="nav-link"        data-bs-toggle="tab" data-bs-target="#tab-tw"    type="button"><i class="fas fa-users-cog me-2"></i>Teamwork &amp; Peer Eval</button></li>
     <li class="nav-item"><button class="nav-link"        data-bs-toggle="tab" data-bs-target="#tab-ex"    type="button"><i class="fas fa-user-tie me-2"></i>Examiner Assignment</button></li>
-    <li class="nav-item"><button class="nav-link"        data-bs-toggle="tab" data-bs-target="#tab-tasks" type="button"><i class="fas fa-check-circle me-2" id="tasks-tab-icon" style="color:#22c55e;"></i>My Tasks</button></li>
+    <li class="nav-item"><button class="nav-link"        data-bs-toggle="tab" data-bs-target="#tab-tasks" type="button"><i class="fas fa-check-circle me-2" id="tasks-tab-icon" style="color:var(--ok);"></i>My Tasks</button></li>
     <li class="nav-item"><button class="nav-link"        data-bs-toggle="tab" data-bs-target="#tab-res"   type="button"><i class="fas fa-chart-bar me-2"></i>Final Results</button></li>
   </ul>
 
@@ -191,7 +186,7 @@
           </div>
           <div class="col-md-2">
             <label class="form-label">Semester <span class="req">*</span></label>
-            <input type="text" id="f-semester" class="form-control" readonly style="background:#f8fafc;color:#1e3a5f;font-weight:600;cursor:default;" required/>
+            <input type="text" id="f-semester" class="form-control" readonly style="background:var(--surface-2);color:var(--heading);font-weight:600;cursor:default;" required/>
           </div>
           <div class="col-md-2">
             <label class="form-label">Academic Year <span class="req">*</span></label>
@@ -280,8 +275,8 @@
               <div class="card card-section">
                 <div class="card-body">
                   <h6 class="card-title fw-bold mb-3"><i class="fas fa-sliders-h me-2 text-primary"></i>Grade Weights (%)</h6>
-                  <div style="background:#eff6ff;border:2px solid #bfdbfe;border-radius:8px;padding:14px;" class="mb-3">
-                    <div class="fw-semibold small mb-3" style="color:#1e40af;"><i class="fas fa-chart-pie me-1"></i>Main Grade Distribution</div>
+                  <div style="background:var(--tint);border:1px solid var(--tint-line);border-radius:8px;padding:14px;" class="mb-3">
+                    <div class="fw-semibold small mb-3" style="color:var(--link-strong);"><i class="fas fa-chart-pie me-1"></i>Main Grade Distribution</div>
                     <div class="mb-2">
                       <label class="form-label form-label-sm mb-1">Teamwork (% of final grade)</label>
                       <input type="number" id="cfg-tw-weight" class="form-control form-control-sm" min="0" max="100"/>
@@ -315,14 +310,14 @@
                     </label>
                     <input type="date" id="cfg-semester-end" class="form-control mb-2"/>
                     <div class="form-text mb-2">Examiners cannot grade Presentation until this date passes.</div>
-                    <button class="btn btn-outline-danger btn-sm mb-3" onclick="TW.saveSemesterEndDate()"><i class="fas fa-calendar-check me-1"></i>Save End Date</button>
+                    <button class="btn btn-outline-primary btn-sm mb-3 d-block" onclick="TW.saveSemesterEndDate()"><i class="fas fa-calendar-check me-1"></i>Save End Date</button>
 
                     <label class="form-label fw-semibold">
                       <i class="fas fa-lock me-1 text-warning"></i>Week 14 TW Grade Lock Date
                     </label>
                     <input type="date" id="cfg-week14-date" class="form-control mb-2"/>
                     <div class="form-text mb-2">Supervisors cannot edit teamwork grades after this date. Saved grades are automatically finalized.</div>
-                    <button class="btn btn-outline-warning btn-sm mb-3" onclick="TW.saveWeek14Date()"><i class="fas fa-lock me-1"></i>Save Week 14 Date</button>
+                    <button class="btn btn-outline-primary btn-sm mb-3" onclick="TW.saveWeek14Date()"><i class="fas fa-lock me-1"></i>Save Week 14 Date</button>
 
                     <hr style="margin:4px 0 12px;"/>
                     <div class="d-flex align-items-center gap-3">
@@ -360,7 +355,7 @@
                 <div class="card-body">
                   <div class="d-flex justify-content-between align-items-start mb-2">
                     <div>
-                      <h6 class="card-title fw-bold mb-0"><i class="fas fa-user-check me-2 text-info"></i>Individual Grading Rubric</h6>
+                      <h6 class="card-title fw-bold mb-0"><i class="fas fa-user-check me-2 text-primary"></i>Individual Grading Rubric</h6>
                       <p class="text-muted small mb-0 mt-1">Criteria graded per student. Set max grade, weight, and optional ABET outcome (5a, 5b, 2a, 2b, 7a, 7b).</p>
                     </div>
                     <button class="btn btn-outline-info btn-sm ms-3 flex-shrink-0" onclick="TW.addTWRubricRow('individual')"><i class="fas fa-plus me-1"></i>Add Row</button>
@@ -376,7 +371,7 @@
                     <div id="twIndivRubricList"></div>
                   </div>
                   <div id="indiv-weight-total" class="small mt-2 mb-1"></div>
-                  <button class="btn btn-info btn-sm mt-1 text-white" id="btn-save-indiv-rubric" onclick="TW.saveTWRubric('individual')"><i class="fas fa-save me-1"></i>Save Individual Rubric</button>
+                  <button class="btn btn-primary btn-sm mt-1" id="btn-save-indiv-rubric" onclick="TW.saveTWRubric('individual')"><i class="fas fa-save me-1"></i>Save Individual Rubric</button>
                 </div>
               </div>
             </div>
@@ -448,7 +443,7 @@
             <div class="card card-section mb-4">
               <div class="card-body">
                 <div class="d-flex justify-content-between align-items-start mb-1">
-                  <h6 class="card-title fw-bold mb-0"><i class="fas fa-user-check me-2 text-info"></i>Individual Grading Matrix</h6>
+                  <h6 class="card-title fw-bold mb-0"><i class="fas fa-user-check me-2 text-primary"></i>Individual Grading Matrix</h6>
                   <a href="https://mirror-logic.github.io/fyp-grading/FYP_infographic_p2.png" target="_blank" class="btn btn-outline-secondary btn-sm flex-shrink-0 ms-2">
                     <i class="fas fa-image me-1"></i>View Rubric
                   </a>
@@ -473,7 +468,7 @@
     <!-- ══════════ TAB 3: EXAMINER ASSIGNMENT ══════════ -->
     <div class="tab-pane fade" id="tab-ex">
       <div class="row g-4">
-        <div class="col-md-5">
+        <div class="col-lg-4">
           <div class="card card-section">
             <div class="card-body">
               <h6 class="card-title fw-bold mb-3"><i class="fas fa-user-tie me-2 text-primary"></i>Assign Examiners</h6>
@@ -512,7 +507,7 @@
           </div>
         </div>
 
-        <div class="col-md-7">
+        <div class="col-lg-8">
           <div class="card card-section">
             <div class="card-body">
               <div class="d-flex justify-content-between align-items-center mb-3">
@@ -568,10 +563,10 @@
     <div class="tab-pane fade" id="tab-tasks">
       <!-- All-good state (default) -->
       <div id="tasks-all-good" class="text-center py-5">
-        <div style="width:80px;height:80px;background:#dcfce7;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;margin-bottom:20px;">
-          <i class="fas fa-check" style="font-size:36px;color:#22c55e;"></i>
+        <div style="width:80px;height:80px;background:var(--ok-bg);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;margin-bottom:20px;">
+          <i class="fas fa-check" style="font-size:36px;color:var(--ok);"></i>
         </div>
-        <h5 class="fw-bold mb-2" style="color:#15803d;">All Tasks Complete</h5>
+        <h5 class="fw-bold mb-2" style="color:var(--ok);">All Tasks Complete</h5>
         <p class="text-muted mb-0">All grading responsibilities are up to date. Nothing pending at this time.</p>
       </div>
       <!-- Pending list (shown when there are pending tasks) -->
@@ -594,7 +589,7 @@
           </select>
           <button class="btn btn-sm btn-primary" onclick="Res.load()"><i class="fas fa-sync me-1"></i>Load Results</button>
           <button class="btn btn-sm btn-outline-success" id="btn-export-excel" disabled onclick="Res.exportExcelSummary()" title="Downloads the summary table currently visible — student list + grade stats. For full rubric detail use Export PDF."><i class="fas fa-file-excel me-1"></i>Export Excel <small class="opacity-75">(Summary)</small></button>
-          <button class="btn btn-sm btn-outline-danger" id="btn-export-pdf" disabled onclick="Res.exportPDF()"><i class="fas fa-file-pdf me-1"></i>Export PDF <small class="opacity-75">(Detailed)</small></button>
+          <button class="btn btn-sm btn-outline-primary" id="btn-export-pdf" disabled onclick="Res.exportPDF()"><i class="fas fa-file-pdf me-1"></i>Export PDF <small class="opacity-75">(Detailed)</small></button>
           <button class="btn btn-sm btn-outline-info d-none" id="btn-export-distribution" onclick="Res.exportDistributionReport()"><i class="fas fa-chart-bar me-1"></i>Distribution Report</button>
         </div>
       </div>
@@ -684,7 +679,7 @@
             <i class="fas fa-user-plus me-1"></i>Add Student
           </button>
         </div>
-        <div class="row g-1 mb-1 d-none d-md-flex px-1" style="font-size:11px;color:#9ca3af;">
+        <div class="row g-1 mb-1 d-none d-md-flex px-1" style="font-size:12px;color:var(--text-3);">
           <div class="col-md-4">Full Name</div>
           <div class="col-md-3">Student ID</div>
           <div class="col-md-4">Email</div>
@@ -758,7 +753,7 @@
             Choose which supervisors can download the Grade Distribution PDF Report. The admin always has access regardless.
           </p>
           <div id="distAccessList"
-               style="max-height:220px;overflow-y:auto;border:1px solid #dee2e6;border-radius:8px;padding:6px 10px;">
+               style="max-height:220px;overflow-y:auto;border:1px solid var(--hairline);border-radius:8px;padding:6px 10px;">
             <div class="text-center text-muted py-3 small">
               <span class="spinner-border spinner-border-sm me-2"></span>Loading…
             </div>
@@ -784,7 +779,7 @@
             Choose which supervisors see real examiner names in the detailed PDF report. The admin always sees real names regardless.
           </p>
           <div id="exNamesAccessList"
-               style="max-height:220px;overflow-y:auto;border:1px solid #dee2e6;border-radius:8px;padding:6px 10px;">
+               style="max-height:220px;overflow-y:auto;border:1px solid var(--hairline);border-radius:8px;padding:6px 10px;">
             <div class="text-center text-muted py-3 small">
               <span class="spinner-border spinner-border-sm me-2"></span>Loading…
             </div>
@@ -804,7 +799,7 @@
             When a student's weighted grade lands exactly on a checked boundary, it is boosted by +1 before the letter grade is assigned.
           </p>
           <div id="boostConfigList"
-               style="border:1px solid #dee2e6;border-radius:8px;padding:6px 10px;">
+               style="border:1px solid var(--hairline);border-radius:8px;padding:6px 10px;">
             <div class="text-center text-muted py-3 small">
               <span class="spinner-border spinner-border-sm me-2"></span>Loading…
             </div>
@@ -1034,7 +1029,7 @@
       </div>
       <div class="modal-body text-center py-4">
         <p class="mb-2">No activity detected. Your session will close in:</p>
-        <div id="inactivity-countdown" style="font-size:2.5rem;font-weight:700;letter-spacing:.05em;color:#1e3a5f;">05:00</div>
+        <div id="inactivity-countdown" style="font-size:2.5rem;font-weight:700;letter-spacing:.05em;color:var(--heading);">05:00</div>
         <p class="text-muted small mt-2 mb-0">Move your mouse or click below to stay logged in.</p>
       </div>
       <div class="modal-footer justify-content-center gap-2">

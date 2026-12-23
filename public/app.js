@@ -668,7 +668,7 @@ const Reg = {
         <input type="text" class="form-control form-control-sm edit-stu-name" placeholder="Full Name *" value="${escHtml(s.StudentName || '')}" maxlength="100" required/>
       </div>
       <div class="col-md-3">
-        <input type="text" class="form-control form-control-sm edit-stu-id" placeholder="Student ID *" value="${escHtml(s.StudentID || '')}"${isExisting ? ' readonly style="background:#f8fafc;color:#64748b;"' : ' maxlength="9" pattern="20[0-9]{7}" title="9 digits starting with 20"'} required/>
+        <input type="text" class="form-control form-control-sm edit-stu-id" placeholder="Student ID *" value="${escHtml(s.StudentID || '')}"${isExisting ? ' readonly style="background:var(--surface-2);color:var(--text-3);"' : ' maxlength="9" pattern="20[0-9]{7}" title="9 digits starting with 20"'} required/>
       </div>
       <div class="col-md-4">
         <input type="email" class="form-control form-control-sm edit-stu-email" placeholder="Email" value="${escHtml(s.Email || '')}" maxlength="100"/>
@@ -853,10 +853,10 @@ const Tasks = {
     if (tabIcon) {
       if (total === 0) {
         tabIcon.className = 'fas fa-check-circle me-2';
-        tabIcon.style.color = '#22c55e';
+        tabIcon.style.color = 'var(--ok)';
       } else {
         tabIcon.className = 'fas fa-exclamation-circle me-2';
-        tabIcon.style.color = '#f59e0b';
+        tabIcon.style.color = 'var(--warn)';
       }
     }
 
@@ -888,26 +888,26 @@ const Tasks = {
       const dl      = daysLeft(week14Label);
       const dlHtml  = dl !== null
         ? dl <= 0
-          ? `<span class="badge bg-danger ms-2" style="font-size:10px;">Deadline passed</span>`
-          : `<span class="badge bg-secondary ms-2" style="font-size:10px;">Week 14: ${fmtDate(week14Label)} (${dl}d left)</span>`
+          ? `<span class="badge bg-danger ms-2" style="font-size:12px;">Deadline passed</span>`
+          : `<span class="badge bg-secondary ms-2" style="font-size:12px;">Week 14: ${fmtDate(week14Label)} (${dl}d left)</span>`
         : '';
-      html += `<div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.06em;padding:8px 20px 6px;background:#f9fafb;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;gap:6px;">
+      html += `<div style="font-size:12px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;padding:8px 20px 6px;background:var(--surface-2);border-bottom:1px solid var(--hairline-2);display:flex;align-items:center;gap:6px;">
         <i class="fas fa-users-cog text-warning"></i>Teamwork Grading${dlHtml}</div>`;
       twTasks.forEach(t => {
         const isProg = t.status === 'in_progress';
         const pct    = t.total > 0 ? Math.round((t.graded / t.total) * 100) : 0;
         const statusBadge = isProg
-          ? `<span class="badge ms-2" style="background:#fef3c7;color:#92400e;font-size:11px;">In Progress</span>`
-          : `<span class="badge bg-danger ms-2" style="font-size:11px;">Not Started</span>`;
+          ? `<span class="badge ms-2" style="background:var(--warn-bg);color:var(--warn-strong);font-size:12px;">In Progress</span>`
+          : `<span class="badge bg-danger ms-2" style="font-size:12px;">Not Started</span>`;
         const detail = isProg
           ? `<span class="text-muted" style="font-size:12px;">${t.graded} of ${t.total} grade entries filled</span>
-             <div class="progress mt-1" style="height:4px;max-width:220px;border-radius:4px;background:#e5e7eb;">
-               <div class="progress-bar" style="width:${pct}%;background:#f59e0b;"></div></div>`
+             <div class="progress mt-1" style="height:4px;max-width:220px;border-radius:4px;background:var(--hairline);">
+               <div class="progress-bar" style="width:${pct}%;background:var(--warn-fill);"></div></div>`
           : `<span class="text-muted" style="font-size:12px;">No grades entered yet</span>`;
-        html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid #f3f4f6;gap:12px;">
+        html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--hairline-2);gap:12px;">
           <div style="flex:1;min-width:0;">
             <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:4px;">
-              <span class="badge ${t.type === 'FYP2' ? 'bg-info' : 'bg-primary'}" style="font-size:10px;">${escHtml(t.type)}</span>
+              <span class="badge ${t.type === 'FYP2' ? 'bg-info' : 'bg-primary'}" style="font-size:12px;">${escHtml(t.type)}</span>
               <strong style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;display:inline-block;" title="${escHtml(t.title)}">${escHtml(t.title)}</strong>
               ${statusBadge}
             </div>
@@ -924,23 +924,23 @@ const Tasks = {
       const dl      = daysLeft(semEndLabel);
       const dlHtml  = dl !== null
         ? dl <= 0
-          ? `<span class="badge bg-danger ms-2" style="font-size:10px;">Deadline passed</span>`
-          : `<span class="badge bg-secondary ms-2" style="font-size:10px;">Pres. deadline: ${fmtDate(semEndLabel)} (${dl}d left)</span>`
+          ? `<span class="badge bg-danger ms-2" style="font-size:12px;">Deadline passed</span>`
+          : `<span class="badge bg-secondary ms-2" style="font-size:12px;">Pres. deadline: ${fmtDate(semEndLabel)} (${dl}d left)</span>`
         : '';
-      html += `<div style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.06em;padding:8px 20px 6px;background:#f9fafb;border-bottom:1px solid #f3f4f6;display:flex;align-items:center;gap:6px;">
+      html += `<div style="font-size:12px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;padding:8px 20px 6px;background:var(--surface-2);border-bottom:1px solid var(--hairline-2);display:flex;align-items:center;gap:6px;">
         <i class="fas fa-user-tie text-warning"></i>Examiner Grading${dlHtml}</div>`;
       examTasks.forEach(t => {
         const missingStr  = t.missing.join(' &amp; ');
         const statusBadge = t.status === 'ReportSubmitted'
-          ? `<span class="badge ms-2" style="background:#fef3c7;color:#92400e;font-size:11px;">Report Done — Pres. Pending</span>`
-          : `<span class="badge bg-danger ms-2" style="font-size:11px;">Not Started</span>`;
+          ? `<span class="badge ms-2" style="background:var(--warn-bg);color:var(--warn-strong);font-size:12px;">Report Done — Pres. Pending</span>`
+          : `<span class="badge bg-danger ms-2" style="font-size:12px;">Not Started</span>`;
         const reportBtn   = t.reportLink
           ? `<a class="btn btn-sm btn-outline-secondary flex-shrink-0" href="${escHtml(t.reportLink)}" target="_blank" rel="noopener" title="Open project report"><i class="fas fa-file-pdf me-1"></i>Report</a>`
           : '';
-        html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid #f3f4f6;gap:12px;">
+        html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--hairline-2);gap:12px;">
           <div style="flex:1;min-width:0;">
             <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:4px;">
-              <span class="badge bg-secondary" style="font-size:10px;">${escHtml(t.examinerType)}</span>
+              <span class="badge bg-secondary" style="font-size:12px;">${escHtml(t.examinerType)}</span>
               <strong style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;display:inline-block;" title="${escHtml(t.projectTitle)}">${escHtml(t.projectTitle)}</strong>
               ${statusBadge}
             </div>
@@ -1202,7 +1202,7 @@ const TW = {
       this.qrInstance = null;
       this.qrInstance = new QRCode(container, {
         text: url, width: 220, height: 220,
-        colorDark: '#1e3a5f', colorLight: '#ffffff',
+        colorDark: '#0a2342', colorLight: '#ffffff',
         correctLevel: QRCode.CorrectLevel.H,
       });
     } catch (e) { Toast.show('Error generating QR: ' + e, 'error'); }
@@ -1339,7 +1339,7 @@ const TW = {
       ? new Date(this._week14Date).toLocaleDateString('en-GB', { year:'numeric', month:'long', day:'numeric' })
       : '';
     const deadlineBanner = (!isLocked && w14Str)
-      ? `<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#856404;">
+      ? `<div style="background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:var(--warn-strong);">
            <i class="fas fa-clock me-1"></i><strong>Note:</strong> You can edit teamwork grades until <strong>${w14Str}</strong>. After this date the system will automatically finalize all grades and editing will be disabled.
          </div>`
       : '';
@@ -2166,26 +2166,26 @@ const Res = {
     tbody.innerHTML = data.map((r, i) => {
       const lc = r.letterGrade.replace('+', '-plus').replace(/-$/, '-minus');
       const outlierTip = r.outliersDetected
-        ? ` <span title="Outlier detected &amp; excluded: ${(r.outlierDetails||[]).map(o=>o.criterion+' ('+o.score+')').join(', ')}" style="cursor:help;color:#d97706;">&#9888;</span>`
+        ? ` <span title="Outlier detected &amp; excluded: ${(r.outlierDetails||[]).map(o=>o.criterion+' ('+o.score+')').join(', ')}" style="cursor:help;color:var(--warn);">&#9888;</span>`
         : '';
       const boostedGrade = r.finalGrade + (r.boosted ? 1 : 0);
       const rawGrade  = r.rawFinalGrade      !== undefined ? r.rawFinalGrade      : r.finalGrade;
       const adjGrade  = r.filteredFinalGrade !== undefined ? r.filteredFinalGrade : r.finalGrade;
       const gradesDiffer = rawGrade !== adjGrade;
-      const rawCellStyle  = gradesDiffer ? ' style="background:#fef9c3;font-weight:600;"' : '';
-      const adjCellStyle  = gradesDiffer ? ' style="background:#dcfce7;font-weight:600;"' : '';
+      const rawCellStyle  = gradesDiffer ? ' style="background:var(--warn-bg);font-weight:600;"' : '';
+      const adjCellStyle  = gradesDiffer ? ' style="background:var(--ok-bg);font-weight:600;"' : '';
       return `<tr>
         <td>${i + 1}</td>
         <td class="fw-medium">${escHtml(r.studentName)}${outlierTip}</td>
         <td><code>${escHtml(r.studentId)}</code></td>
         <td>${escHtml(r.projectTitle)}</td>
         <td><span class="badge ${r.projectType === 'FYP1' ? 'bg-primary' : 'bg-success'}">${escHtml(r.projectType)}</span></td>
-        <td>${r.teamworkPct}%${r.peerWarning ? ' <span title="No peer evaluations received — peer component counted as 0%" style="cursor:help;color:#d97706;font-weight:bold;">&#9888;</span>' : ''}</td>
+        <td>${r.teamworkPct}%${r.peerWarning ? ' <span title="No peer evaluations received — peer component counted as 0%" style="cursor:help;color:var(--warn);font-weight:bold;">&#9888;</span>' : ''}</td>
         <td>${r.reportPct}%</td>
         <td>${r.presPct}%</td>
         <td${rawCellStyle}>${rawGrade}%</td>
         <td${adjCellStyle}>${adjGrade}%</td>
-        <td class="fw-bold">${boostedGrade}%${r.boosted ? ' <span class="badge bg-warning text-dark ms-1" title="Grade boundary boost applied" style="font-size:10px;">↑</span>' : ''}</td>
+        <td class="fw-bold">${boostedGrade}%${r.boosted ? ' <span class="badge bg-warning text-dark ms-1" title="Grade boundary boost applied" style="font-size:12px;">↑</span>' : ''}</td>
         <td class="text-center"><span class="grade-${escHtml(lc)} px-2 py-1 rounded">${escHtml(r.letterGrade)}</span></td>
       </tr>`;
     }).join('');
@@ -2208,14 +2208,14 @@ const Res = {
     const mean = parseFloat(stats.mean) || 0;
     const sd   = parseFloat(stats.sd)   || 0;
     const meanOk    = mean >= 75 && mean <= 90;
-    const meanColor = meanOk ? '#16a34a' : mean < 75 ? '#dc2626' : '#d97706';
+    const meanColor = meanOk ? 'var(--ok)' : mean < 75 ? 'var(--bad)' : 'var(--warn)';
     const meanBadge = meanOk
       ? `<span class="badge bg-success ms-2"><i class="fas fa-check-circle me-1"></i>Within Range (75–90)</span>`
       : mean < 75
         ? `<span class="badge bg-danger ms-2"><i class="fas fa-exclamation-triangle me-1"></i>Below 75 — Action Required</span>`
         : `<span class="badge bg-warning text-dark ms-2"><i class="fas fa-exclamation-circle me-1"></i>Above 90 — Review Grading</span>`;
     const sdOk    = sd >= 5 && sd <= 15;
-    const sdColor = sdOk ? '#16a34a' : sd < 5 ? '#d97706' : '#dc2626';
+    const sdColor = sdOk ? 'var(--ok)' : sd < 5 ? 'var(--warn)' : 'var(--bad)';
     const sdBadge = sdOk
       ? `<span class="badge bg-success ms-2"><i class="fas fa-check-circle me-1"></i>Normal Range (5–15)</span>`
       : sd < 5
@@ -2226,7 +2226,7 @@ const Res = {
     const m15pct  = ((15 / 30) * 100).toFixed(2);
     const abetKeys   = ['abet1a','abet2a','abet2b','abet3a','abet3b','abet4a','abet5a','abet5b','abet7a'];
     const abetLabels = { abet1a:'1a', abet2a:'2a', abet2b:'2b', abet3a:'3a', abet3b:'3b', abet4a:'4a', abet5a:'5a', abet5b:'5b', abet7a:'7a' };
-    const lvlColors  = ['','#fee2e2','#fef3c7','#dbeafe','#d1fae5'];
+    const lvlColors  = ['','var(--bad-bg)','var(--warn-bg)','var(--info-bg)','var(--ok-bg)'];
     const lvlLabels  = ['','Level 1','Level 2','Level 3','Level 4'];
     // Only render outcomes that have criteria linked for this FYP type (null = not applicable)
     const abetRows   = abet
@@ -2239,13 +2239,13 @@ const Res = {
               <span class="text-muted small fst-italic">Not measured for this year</span>
             </div>
           </div>`;
-          const bg  = lvlColors[v.level] || '#f3f4f6';
+          const bg  = lvlColors[v.level] || 'var(--surface-2)';
           const lbl = lvlLabels[v.level] || '—';
           return `<div class="d-flex align-items-center justify-content-between py-2 border-bottom" style="font-size:13px;">
             <span class="fw-medium">Outcome ${abetLabels[k]}</span>
             <div class="d-flex align-items-center gap-2">
               <span class="fw-bold">${v.pct}%</span>
-              <span style="background:${bg};padding:2px 10px;border-radius:10px;font-size:11px;font-weight:700;">${lbl}</span>
+              <span style="background:${bg};padding:2px 10px;border-radius:10px;font-size:12px;font-weight:700;">${lbl}</span>
             </div>
           </div>`;
         }).filter(Boolean).join('')
@@ -2271,10 +2271,10 @@ const Res = {
                 <div class="progress" style="height:20px;border-radius:10px;">
                   <div class="progress-bar" style="width:${Math.min(100,mean)}%;background:${meanColor};transition:width .4s;"></div>
                 </div>
-                <div style="position:absolute;top:0;left:75%;width:2px;height:20px;background:#374151;opacity:.7;"></div>
-                <div style="position:absolute;top:22px;left:75%;transform:translateX(-50%);font-size:10px;color:#6b7280;">75</div>
-                <div style="position:absolute;top:0;left:90%;width:2px;height:20px;background:#374151;opacity:.7;"></div>
-                <div style="position:absolute;top:22px;left:90%;transform:translateX(-50%);font-size:10px;color:#6b7280;">90</div>
+                <div style="position:absolute;top:0;left:75%;width:2px;height:20px;background:var(--text-2);opacity:.7;"></div>
+                <div style="position:absolute;top:22px;left:75%;transform:translateX(-50%);font-size:12px;color:var(--text-3);">75</div>
+                <div style="position:absolute;top:0;left:90%;width:2px;height:20px;background:var(--text-2);opacity:.7;"></div>
+                <div style="position:absolute;top:22px;left:90%;transform:translateX(-50%);font-size:12px;color:var(--text-3);">90</div>
               </div>
               <small class="text-muted">Accepted range: 75 – 90</small>
             </div>
@@ -2287,10 +2287,10 @@ const Res = {
                 <div class="progress" style="height:20px;border-radius:10px;">
                   <div class="progress-bar" style="width:${sdPct}%;background:${sdColor};transition:width .4s;"></div>
                 </div>
-                <div style="position:absolute;top:0;left:${m5pct}%;width:2px;height:20px;background:#374151;opacity:.7;"></div>
-                <div style="position:absolute;top:22px;left:${m5pct}%;transform:translateX(-50%);font-size:10px;color:#6b7280;">5</div>
-                <div style="position:absolute;top:0;left:${m15pct}%;width:2px;height:20px;background:#374151;opacity:.7;"></div>
-                <div style="position:absolute;top:22px;left:${m15pct}%;transform:translateX(-50%);font-size:10px;color:#6b7280;">15</div>
+                <div style="position:absolute;top:0;left:${m5pct}%;width:2px;height:20px;background:var(--text-2);opacity:.7;"></div>
+                <div style="position:absolute;top:22px;left:${m5pct}%;transform:translateX(-50%);font-size:12px;color:var(--text-3);">5</div>
+                <div style="position:absolute;top:0;left:${m15pct}%;width:2px;height:20px;background:var(--text-2);opacity:.7;"></div>
+                <div style="position:absolute;top:22px;left:${m15pct}%;transform:translateX(-50%);font-size:12px;color:var(--text-3);">15</div>
               </div>
               <small class="text-muted">Accepted range: 5 – 15 | Scale: 0 – 30</small>
             </div>
@@ -3461,11 +3461,11 @@ const FeedbackInbox = {
             <div>
               <span class="fw-semibold">${escHtml(f.name)}</span>
               <span class="text-muted small ms-2">${escHtml(f.supervisorId)}</span>
-              ${f.program ? `<span class="badge bg-secondary ms-1" style="font-size:10px;">${escHtml(f.program)}</span>` : ''}
+              ${f.program ? `<span class="badge bg-secondary ms-1" style="font-size:12px;">${escHtml(f.program)}</span>` : ''}
             </div>
             <span class="text-muted small text-nowrap ms-3">${new Date(f.submittedAt).toLocaleString('en-GB')}</span>
           </div>
-          <p class="mb-0 small" style="white-space:pre-wrap;color:#374151;">${escHtml(f.message)}</p>
+          <p class="mb-0 small" style="white-space:pre-wrap;color:var(--text-2);">${escHtml(f.message)}</p>
         </div>`).join('');
     } catch (e) { list.innerHTML = `<div class="text-danger p-4">Error: ${e.message}</div>`; }
   },
@@ -3648,7 +3648,7 @@ const Admin = {
           <label class="form-check-label mb-0 w-100" for="dac_${escHtml(s.id)}" style="font-size:13px;cursor:pointer;">
             <span class="fw-medium">${escHtml(s.name)}</span>
             <span class="text-muted ms-2 small">${escHtml(s.program)}</span>
-            <code class="ms-2 text-muted" style="font-size:11px;">${escHtml(s.id)}</code>
+            <code class="ms-2 text-muted" style="font-size:12px;">${escHtml(s.id)}</code>
           </label>
         </div>`).join('');
     } catch(e) { el.innerHTML = '<p class="text-danger small mb-0 py-2">Error loading access list.</p>'; }
@@ -3684,7 +3684,7 @@ const Admin = {
           <label class="form-check-label mb-0 w-100" for="enc_${escHtml(s.id)}" style="font-size:13px;cursor:pointer;">
             <span class="fw-medium">${escHtml(s.name)}</span>
             <span class="text-muted ms-2 small">${escHtml(s.program)}</span>
-            <code class="ms-2 text-muted" style="font-size:11px;">${escHtml(s.id)}</code>
+            <code class="ms-2 text-muted" style="font-size:12px;">${escHtml(s.id)}</code>
           </label>
         </div>`).join('');
     } catch(e) { el.innerHTML = '<p class="text-danger small mb-0 py-2">Error loading access list.</p>'; }

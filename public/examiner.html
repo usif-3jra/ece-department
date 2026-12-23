@@ -5,55 +5,46 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Examiner Grading Portal — FYP System</title>
   <link rel="icon" type="image/png" href="https://usif-3jra.github.io/epme-study-plan/assets/Webpage%20logo.png"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/fonts/fonts.css"/>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet"/>
   <style>
-    :root { --navy:#1e3a5f; --blue:#2563eb; --blue-lt:#dbeafe; --green:#16a34a; --red:#dc2626; }
-    body   { font-family:'Inter',sans-serif; background:#f0f4f8; min-height:100vh; margin:0; }
-
-    .page-header {
-      background: linear-gradient(135deg, var(--navy) 0%, #2a4f80 100%);
-      color: #fff; padding: 20px 0; text-align: center;
-      box-shadow: 0 2px 12px rgba(0,0,0,.2);
-    }
-    .page-header h1 { font-size: 20px; font-weight: 700; margin: 0; }
-    .page-header p  { font-size: 13px; opacity: .8; margin: 4px 0 0; }
+    body   { font-family:'Inter',sans-serif; background:var(--surface-2); min-height:100vh; margin:0; }
 
     .portal-wrap { max-width: 900px; margin: 36px auto 60px; padding: 0 20px; }
 
     /* Project Info Banner */
     .project-info {
-      background: #fff; border-radius: 10px; padding: 20px 24px;
-      border-left: 5px solid var(--blue);
+      background: var(--surface); border-radius: 10px; padding: 20px 24px;
+      
       box-shadow: 0 2px 12px rgba(0,0,0,.07);
       margin-bottom: 24px;
       display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
     }
-    .project-info .pi-icon { font-size: 28px; color: var(--blue); }
-    .project-info .pi-title { font-size: 17px; font-weight: 700; color: var(--navy); }
-    .project-info .pi-meta  { font-size: 12px; color: #6b7280; margin-top: 2px; }
+    .project-info .pi-icon { font-size: 24px; color: var(--icon); }
+    .project-info .pi-title { font-size: 17px; font-weight: 700; color: var(--heading); }
+    .project-info .pi-meta  { font-size: 12px; color: var(--text-3); margin-top: 2px; }
 
     /* Sub-tabs */
-    .portal-tabs { border-bottom: 2px solid #e5e7eb; margin-bottom: 24px; }
+    .portal-tabs { margin-bottom: 20px; }
     .portal-tabs .nav-link {
       border: none; border-bottom: 3px solid transparent; border-radius: 0;
-      padding: 12px 20px; font-weight: 600; font-size: 14px; color: #6b7280;
+      padding: 12px 20px; font-weight: 600; font-size: 14px; color: var(--text-3);
       background: none; transition: all .15s;
     }
-    .portal-tabs .nav-link.active { color: var(--blue); border-bottom-color: var(--blue); }
-    .portal-tabs .nav-link:hover  { color: var(--navy); }
+    .portal-tabs .nav-link.active { color: var(--link); border-bottom-color: var(--primary); }
+    .portal-tabs .nav-link:hover  { color: var(--heading); }
     .portal-tabs .nav-link.disabled { opacity: .4; cursor: not-allowed; pointer-events: none; }
 
     /* Section card */
     .section-card {
-      background: #fff; border-radius: 10px;
+      background: var(--surface); border-radius: 10px;
       box-shadow: 0 2px 12px rgba(0,0,0,.07);
       margin-bottom: 20px; overflow: hidden;
     }
     .section-card-header {
-      background: var(--navy); color: #fff; padding: 12px 20px;
+      background: var(--solid); color: #fff; padding: 12px 20px;
       font-weight: 600; font-size: 14px;
       display: flex; align-items: center; gap: 8px;
     }
@@ -62,17 +53,17 @@
     /* Criterion row */
     .criterion-row {
       display: grid; align-items: center;
-      padding: 12px 0; border-bottom: 1px solid #f3f4f6;
+      padding: 12px 0; border-bottom: 1px solid var(--hairline-2);
     }
     .criterion-row:last-child { border-bottom: none; }
     .criterion-row .crit-name { font-weight: 500; font-size: 13px; }
-    .criterion-row .crit-meta { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+    .criterion-row .crit-meta { font-size:12px; color: var(--text-3); margin-top: 2px; }
     .criterion-row input[type=number] {
-      width: 80px; text-align: center; border: 1px solid #d1d5db;
+      width: 80px; text-align: center; border: 1px solid var(--faint);
       border-radius: 6px; padding: 6px; font-size: 15px; font-weight: 600;
     }
-    .criterion-row input:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 3px var(--blue-lt); }
-    .criterion-row .max-lbl { font-size: 11px; color: #9ca3af; white-space: nowrap; }
+    .criterion-row input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px var(--tint-2); }
+    .criterion-row .max-lbl { font-size:12px; color: var(--text-3); white-space: nowrap; }
 
     /* State screens */
     .state-screen { text-align: center; padding: 60px 20px; }
@@ -81,65 +72,70 @@
       display: flex; align-items: center; justify-content: center;
       font-size: 32px; margin: 0 auto 24px;
     }
-    .icon-success { background: #d1fae5; color: var(--green); }
-    .icon-error   { background: #fee2e2; color: var(--red);   }
-    .icon-info    { background: var(--blue-lt); color: var(--blue); }
+    .icon-success { background: var(--ok-bg); color: var(--ok); }
+    .icon-error   { background: var(--bad-bg); color: var(--bad);   }
+    .icon-info    { background: var(--tint-2); color: var(--link); }
 
     /* Submit bar */
     .submit-bar {
-      background: #fff; border-top: 2px solid #e5e7eb;
+      background: var(--surface); border-top: 2px solid var(--hairline);
       padding: 20px; border-radius: 0 0 10px 10px;
       display: flex; justify-content: flex-end; align-items: center; gap: 12px; flex-wrap: wrap;
     }
-    .total-preview { font-size: 14px; font-weight: 600; color: var(--navy); }
+    .total-preview { font-size: 14px; font-weight: 600; color: var(--heading); }
 
     /* Grading scale legend */
     .grade-legend {
       display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-      background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px;
+      background: var(--surface-2); border: 1px solid var(--hairline); border-radius: 8px;
       padding: 10px 14px; margin-bottom: 18px; font-size: 12px;
     }
-    .grade-legend strong { color: #374151; margin-right: 4px; }
+    .grade-legend strong { color: var(--text-2); margin-right: 4px; }
     .gl-badge {
-      padding: 3px 10px; border-radius: 12px; font-weight: 600; font-size: 11px; white-space: nowrap;
+      padding: 3px 10px; border-radius: 12px; font-weight: 600; font-size:12px; white-space: nowrap;
     }
-    .gl-begin    { background: #fee2e2; color: #991b1b; }
-    .gl-dev      { background: #fef3c7; color: #92400e; }
-    .gl-accomp  { background: #dbeafe; color: #1e40af; }
-    .gl-exempl   { background: #d1fae5; color: #065f46; }
+    .gl-begin    { background: var(--bad-bg); color: var(--bad-strong); }
+    .gl-dev      { background: var(--warn-bg); color: var(--warn-strong); }
+    .gl-accomp  { background: var(--tint-2); color: var(--link-strong); }
+    .gl-exempl   { background: var(--ok-bg); color: var(--ok-strong); }
 
     /* Presentation lock banner */
     .pres-locked-banner {
-      background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px;
+      background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 8px;
       padding: 16px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px;
     }
-    .pres-locked-banner i { font-size: 24px; color: #ea580c; flex-shrink: 0; }
-    .pres-locked-banner .lock-title { font-weight: 700; color: #9a3412; font-size: 14px; }
-    .pres-locked-banner .lock-sub   { font-size: 13px; color: #78350f; margin-top: 2px; }
+    .pres-locked-banner i { font-size: 24px; color: var(--warn); flex-shrink: 0; }
+    .pres-locked-banner .lock-title { font-weight: 700; color: var(--warn-strong); font-size: 14px; }
+    .pres-locked-banner .lock-sub   { font-size: 13px; color: var(--warn-strong); margin-top: 2px; }
 
     /* Rubric button */
     .rubric-ref-btn {
       display: inline-flex; align-items: center; gap: 6px;
       font-size: 12px; font-weight: 600; padding: 5px 12px;
-      border: 1px solid #d1d5db; border-radius: 6px;
-      background: #f9fafb; color: #374151; text-decoration: none;
+      border: 1px solid var(--faint); border-radius: 6px;
+      background: var(--surface-2); color: var(--text-2); text-decoration: none;
       transition: background .15s;
     }
-    .rubric-ref-btn:hover { background: #e5e7eb; color: #111827; }
+    .rubric-ref-btn:hover { background: var(--hairline); color: var(--text); }
 
     @media (max-width: 576px) {
       .portal-wrap { padding: 0 12px; margin-top: 20px; }
       .criterion-row { grid-template-columns: 1fr !important; }
     }
   </style>
+<link rel="stylesheet" href="/theme.css"/>
 </head>
-<body>
+<body data-app="examiner">
 
-<div class="page-header">
-  <div class="mb-2"><i class="fas fa-clipboard-check" style="font-size:28px;"></i></div>
-  <h1>Examiner Grading Portal</h1>
-  <p>Final Year Project — Secure Evaluation Interface</p>
-</div>
+<header class="topbar">
+  <img src="/logo_w.png" alt="" class="topbar-logo" onerror="this.style.display='none'"/>
+  <div class="topbar-sep"></div>
+  <div>
+    <div class="topbar-univ">Beirut Arab University</div>
+    <h1 class="topbar-title">Examiner Grading Portal</h1>
+    <div class="topbar-sub">Final Year Project — Secure Evaluation Interface</div>
+  </div>
+</header>
 
 <div class="portal-wrap">
 
@@ -472,8 +468,8 @@ function renderSection(containerId, criteria, category, students) {
     const isGroup = (c.GradingScope || 'Individual') === 'Group';
     const scopeLabel = isGroup ? 'Graded as a group' : 'Graded per student';
     const scopeBadge = isGroup
-      ? `<span style="background:#dbeafe;color:#1e40af;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:600;">Group</span>`
-      : `<span style="background:#d1fae5;color:#065f46;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:600;">Per Student</span>`;
+      ? `<span style="background:var(--tint-2);color:var(--link-strong);font-size:12px;padding:2px 8px;border-radius:12px;font-weight:600;">Group</span>`
+      : `<span style="background:var(--ok-bg);color:var(--ok-strong);font-size:12px;padding:2px 8px;border-radius:12px;font-weight:600;">Per Student</span>`;
 
     let bodyHtml;
     if (isGroup) {
@@ -594,7 +590,7 @@ function submitGrades() {
     const val = parseFloat(inp.value);
     const max = parseFloat(inp.dataset.max);
     if (inp.value === '' || isNaN(val) || val < 0 || val > max) {
-      inp.style.borderColor = '#dc2626';
+      inp.style.borderColor = 'var(--bad)';
       valid = false;
       if (!firstInvalid) firstInvalid = inp;
     } else {

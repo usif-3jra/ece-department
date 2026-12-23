@@ -5,60 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Instructor Course Assessment — ABET Outcomes Tool</title>
 <!-- v2: autosave, thresholds, finals+grades, charts, roster import, keyboard nav -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="/theme.js"></script>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 /* ============ TOKENS ============ */
 :root{
-  --ink:#101826;
-  --ink-soft:#1c2534;
-  --paper:#F4F6F5;
-  --panel:#FFFFFF;
-  --line:#DBE2E2;
-  --line-soft:#EAEFEE;
-  --slate:#55606B;
-  --slate-soft:#8A939B;
-
-  --teal:#0F7A73;
-  --teal-dim:#E4F0EE;
-  --amber:#C98A2C;
-  --amber-dim:#FBF1DF;
-  --olive:#4C7A3F;
-  --olive-dim:#E9F1E4;
-  --rust:#B5482F;
-  --rust-dim:#FBE9E4;
-
-  --l1:#B5482F; --l1-dim:#FBE9E4;
-  --l2:#C98A2C; --l2-dim:#FBF1DF;
-  --l3:#4C7A3F; --l3-dim:#E9F1E4;
-  --l4:#0F7A73; --l4-dim:#E4F0EE;
-
-  --radius:10px;
-  --shadow:0 1px 2px rgba(16,24,38,.04), 0 6px 20px rgba(16,24,38,.05);
-  --font-display:"Fraunces", Georgia, serif;
-  --font-body:"Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono:"IBM Plex Mono", monospace;
+  /* Achievement levels 1–4 use the same red / amber / blue / green scale as the grading screens */
+  --l1:var(--bad); --l1-dim:var(--bad-bg);
+  --l2:var(--warn); --l2-dim:var(--warn-bg);
+  --l3:var(--info); --l3-dim:var(--info-bg);
+  --l4:var(--ok); --l4-dim:var(--ok-bg);
 }
 *{box-sizing:border-box;}
 html,body{margin:0;padding:0;}
 body{
   background:var(--paper);
-  color:var(--ink);
+  color:var(--text);
   font-family:var(--font-body);
   font-size:14px;
   line-height:1.5;
   -webkit-font-smoothing:antialiased;
 }
-::selection{background:var(--teal); color:#fff;}
-:focus-visible{outline:2px solid var(--teal); outline-offset:2px;}
+::selection{background:var(--primary); color:#fff;}
+:focus-visible{outline:2px solid var(--primary); outline-offset:2px;}
 
 h1,h2,h3,h4{font-family:var(--font-display); font-weight:600; margin:0; letter-spacing:-0.01em;}
 .mono{font-family:var(--font-mono);}
 
 button{font-family:inherit; cursor:pointer;}
-input,select,textarea{font-family:inherit; font-size:13px;}
+input,select,textarea{font-family:inherit; font-size:14px; background:var(--surface); color:var(--text);}
 
 /* ============ APP SHELL ============ */
 #app{display:flex; min-height:100vh;}
@@ -66,8 +43,8 @@ input,select,textarea{font-family:inherit; font-size:13px;}
 /* ---- Sidebar ---- */
 #sidebar{
   width:248px; flex:0 0 248px;
-  background:var(--ink);
-  color:#EDEFF2;
+  background:var(--solid);
+  color:#fff;
   display:flex; flex-direction:column;
   position:sticky; top:0; height:100vh;
 }
@@ -75,38 +52,33 @@ input,select,textarea{font-family:inherit; font-size:13px;}
   padding:22px 20px 16px 20px;
   border-bottom:1px solid rgba(255,255,255,.08);
 }
-.brand .kicker{
-  font-family:var(--font-mono); font-size:10.5px; letter-spacing:.14em; text-transform:uppercase;
-  color:#7FA89F; margin-bottom:6px;
-}
+.brand .kicker{font-size:14px; font-weight:500; color:var(--bar-fg2); margin-bottom:4px;}
 .brand h1{font-size:19px; color:#fff; line-height:1.25;}
-.brand .sub{font-size:11.5px; color:#8992A0; margin-top:6px;}
+.brand .sub{font-size:13px; color:var(--bar-fg2); margin-top:6px;}
 
 .steps{list-style:none; margin:14px 0; padding:0; flex:1;}
 .step{
   display:flex; align-items:center; gap:11px;
   padding:11px 20px;
   cursor:pointer;
-  color:#B7BEC9;
-  border-left:3px solid transparent;
+  color:var(--bar-fg2);
   transition:background .12s ease, color .12s ease;
 }
 .step:hover{background:rgba(255,255,255,.04); color:#fff;}
 .step.active{
-  background:rgba(15,122,115,.18);
+  background:rgba(255,255,255,.14);
   color:#fff;
-  border-left-color:var(--teal);
 }
 .step .num{
-  font-family:var(--font-mono); font-size:11px;
+  font-family:var(--font-mono); font-size:13px;
   width:20px; height:20px; border-radius:50%;
   border:1px solid #4A5566;
   display:flex; align-items:center; justify-content:center;
   flex:0 0 20px;
-  color:#9CA6B2;
+  color:var(--bar-fg2);
 }
-.step.active .num{background:var(--teal); border-color:var(--teal); color:#fff;}
-.step .label{font-size:13px; font-weight:500;}
+.step.active .num{background:var(--gold); border-color:var(--gold); color:var(--heading);}
+.step .label{font-size:14px; font-weight:500;}
 .step .desc{display:none;}
 
 .sidebar-foot{
@@ -114,11 +86,11 @@ input,select,textarea{font-family:inherit; font-size:13px;}
   display:flex; flex-direction:column; gap:8px;
 }
 .ghost-btn{
-  background:transparent; border:1px solid rgba(255,255,255,.18); color:#C9CFDA;
-  border-radius:8px; padding:8px 10px; font-size:12px; text-align:left;
+  background:transparent; border:1px solid rgba(255,255,255,.18); color:#fff;
+  border-radius:8px; padding:8px 10px; font-size:13px; text-align:left;
   display:flex; align-items:center; gap:8px;
 }
-.ghost-btn:hover{border-color:var(--teal); color:#fff;}
+.ghost-btn:hover{border-color:var(--gold); color:#fff;}
 #fileImport{display:none;}
 
 /* ---- Main ---- */
@@ -131,7 +103,7 @@ input,select,textarea{font-family:inherit; font-size:13px;}
   display:flex; align-items:baseline; justify-content:space-between; gap:20px;
 }
 #topbar .title h2{font-size:21px;}
-#topbar .title .meta{font-family:var(--font-mono); font-size:11.5px; color:var(--slate); margin-top:3px;}
+#topbar .title .meta{font-family:var(--font-mono); font-size:13px; color:var(--slate); margin-top:3px;}
 #content{padding:28px 32px 64px 32px; max-width:1180px;}
 
 .panel{display:none;}
@@ -144,64 +116,64 @@ input,select,textarea{font-family:inherit; font-size:13px;}
   padding:22px 24px; margin-bottom:20px; box-shadow:var(--shadow);
 }
 .card h3{font-size:15.5px; margin-bottom:2px;}
-.card .hint{color:var(--slate); font-size:12.5px; margin-top:2px; margin-bottom:14px;}
+.card .hint{color:var(--slate); font-size:14px; margin-top:2px; margin-bottom:14px;}
 .section-label{
-  font-family:var(--font-mono); font-size:10.5px; text-transform:uppercase; letter-spacing:.1em;
-  color:var(--teal); margin-bottom:8px; font-weight:600;
+  font-family:var(--font-mono); font-size:13px; text-transform:uppercase; letter-spacing:.1em;
+  color:var(--link); margin-bottom:8px; font-weight:600;
 }
 
 .grid-2{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
 .grid-4{display:grid; grid-template-columns:repeat(4,1fr); gap:14px;}
-.field label{display:block; font-size:12px; color:var(--slate); margin-bottom:5px; font-weight:500;}
+.field label{display:block; font-size:13px; color:var(--slate); margin-bottom:5px; font-weight:500;}
 .field input, .field select{
   width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:7px;
-  background:#fff; color:var(--ink);
+  background:var(--surface); color:var(--text);
 }
-.field input:focus, .field select:focus{border-color:var(--teal);}
+.field input:focus, .field select:focus{border-color:var(--primary);}
 
 .btn{
-  border:none; border-radius:8px; padding:9px 15px; font-size:13px; font-weight:600;
+  border:none; border-radius:8px; padding:9px 15px; font-size:14px; font-weight:600;
   display:inline-flex; align-items:center; gap:7px;
 }
-.btn-primary{background:var(--ink); color:#fff;}
+.btn-primary{background:var(--solid); color:#fff;}
 .btn-primary:hover{background:var(--ink-soft);}
-.btn-accent{background:var(--teal); color:#fff;}
-.btn-accent:hover{background:#0C635D;}
-.btn-line{background:#fff; border:1px solid var(--line); color:var(--ink);}
+.btn-accent{background:var(--primary); color:#fff;}
+.btn-accent:hover{background:var(--primary-hover);}
+.btn-line{background:var(--surface); border:1px solid var(--line); color:var(--text);}
 .btn-line:hover{border-color:var(--slate-soft);}
-.btn-danger-line{background:#fff; border:1px solid var(--line); color:var(--rust);}
-.btn-danger-line:hover{border-color:var(--rust);}
-.btn-sm{padding:6px 10px; font-size:12px; border-radius:6px;}
+.btn-danger-line{background:var(--surface); border:1px solid var(--line); color:var(--bad);}
+.btn-danger-line:hover{border-color:var(--bad-fill);}
+.btn-sm{padding:6px 10px; font-size:13px; border-radius:6px;}
 .btn[disabled]{opacity:.45; cursor:not-allowed;}
 
 .toolbar{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; align-items:center;}
 .spacer{flex:1;}
 
 table{border-collapse:collapse; width:100%;}
-.datatable{font-size:12.5px;}
+.datatable{font-size:14px;}
 .datatable th{
-  font-family:var(--font-mono); font-size:10px; text-transform:uppercase; letter-spacing:.06em;
+  font-family:var(--font-mono); font-size:13px; text-transform:uppercase; letter-spacing:.06em;
   color:var(--slate); background:var(--line-soft); text-align:left; padding:8px 8px; white-space:nowrap;
   border-bottom:1px solid var(--line); position:sticky; top:0;
 }
 .datatable td{padding:5px 6px; border-bottom:1px solid var(--line-soft); white-space:nowrap;}
-.datatable tr:hover td{background:#FAFBFB;}
+.datatable tr:hover td{background:var(--surface-2);}
 .datatable input{
   width:100%; border:1px solid transparent; background:transparent; padding:5px 6px; border-radius:5px;
-  font-family:var(--font-mono); font-size:12.5px;
+  font-family:var(--font-mono); font-size:14px;
 }
 .datatable input:hover{border-color:var(--line);}
-.datatable input:focus{border-color:var(--teal); background:#fff;}
+.datatable input:focus{border-color:var(--primary); background:var(--surface);}
 .table-scroll{overflow:auto; max-height:520px; border:1px solid var(--line); border-radius:8px;}
 .icon-btn{
-  background:transparent; border:none; color:var(--slate-soft); padding:2px 6px; border-radius:5px; font-size:13px;
+  background:transparent; border:none; color:var(--slate-soft); padding:2px 6px; border-radius:5px; font-size:14px;
 }
-.icon-btn:hover{color:var(--rust); background:var(--rust-dim);}
+.icon-btn:hover{color:var(--bad); background:var(--rust-dim);}
 
-.chk{width:17px; height:17px; accent-color:var(--teal); cursor:pointer;}
+.chk{width:17px; height:17px; accent-color:var(--primary); cursor:pointer;}
 
 .pill{
-  display:inline-flex; align-items:center; gap:5px; font-family:var(--font-mono); font-size:10.5px;
+  display:inline-flex; align-items:center; gap:5px; font-family:var(--font-mono); font-size:13px;
   padding:3px 9px; border-radius:100px; font-weight:600;
 }
 .pill-1{background:var(--l1-dim); color:var(--l1);}
@@ -222,42 +194,42 @@ table{border-collapse:collapse; width:100%;}
 .meter i.z3{background:var(--l3-dim);}
 .meter i.z4{background:var(--l4-dim);}
 .meter .marker{
-  position:absolute; top:-3px; width:3px; height:16px; border-radius:2px; background:var(--ink);
+  position:absolute; top:-3px; width:3px; height:16px; border-radius:2px; background:var(--solid);
   transform:translateX(-1.5px);
 }
 .meter .marker::after{
   content:''; position:absolute; top:-4px; left:50%; transform:translateX(-50%);
-  border-left:4px solid transparent; border-right:4px solid transparent; border-top:4px solid var(--ink);
+  border-left:4px solid transparent; border-right:4px solid transparent; border-top:4px solid var(--solid);
 }
 .meter-figs{display:flex; align-items:baseline; gap:6px; flex:0 0 auto;}
 .meter-figs .pct{font-family:var(--font-mono); font-weight:600; font-size:14px;}
 .badge-level{
   width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center;
-  font-family:var(--font-mono); font-weight:700; font-size:12.5px; flex:0 0 26px;
+  font-family:var(--font-mono); font-weight:700; font-size:14px; flex:0 0 26px;
 }
 
-.outcome-card{border:1px solid var(--line); border-radius:9px; padding:14px 16px; margin-bottom:10px; background:#fff;}
+.outcome-card{border:1px solid var(--line); border-radius:9px; padding:14px 16px; margin-bottom:10px; background:var(--surface);}
 .outcome-card .top{display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:10px;}
-.outcome-card .oc-id{font-family:var(--font-mono); font-size:11px; color:var(--teal); font-weight:700; letter-spacing:.03em;}
+.outcome-card .oc-id{font-family:var(--font-mono); font-size:13px; color:var(--link); font-weight:700; letter-spacing:.03em;}
 .outcome-card .oc-text{font-size:13.5px; margin-top:2px; max-width:640px;}
-.outcome-card .oc-meta{font-size:11px; color:var(--slate-soft); margin-top:6px; font-family:var(--font-mono);}
+.outcome-card .oc-meta{font-size:13px; color:var(--slate-soft); margin-top:6px; font-family:var(--font-mono);}
 
 .tier-tabs{display:flex; gap:4px; margin-bottom:16px; border-bottom:1px solid var(--line);}
 .tier-tab{
-  padding:9px 16px; font-size:13px; font-weight:600; color:var(--slate); background:none; border:none;
+  padding:9px 16px; font-size:14px; font-weight:600; color:var(--slate); background:none; border:none;
   border-bottom:2px solid transparent; margin-bottom:-1px;
 }
-.tier-tab.active{color:var(--ink); border-bottom-color:var(--teal);}
+.tier-tab.active{color:var(--text); border-bottom-color:var(--primary);}
 
 .matrix-wrap{overflow:auto; border:1px solid var(--line); border-radius:8px; max-height:560px;}
-.matrix{font-size:12px; border-collapse:collapse;}
+.matrix{font-size:13px; border-collapse:collapse;}
 .matrix th, .matrix td{border:1px solid var(--line-soft); text-align:center; padding:4px;}
-.matrix th{background:var(--line-soft); font-family:var(--font-mono); font-size:10px; font-weight:600;}
+.matrix th{background:var(--line-soft); font-family:var(--font-mono); font-size:13px; font-weight:600;}
 .matrix .rowhead{
-  text-align:left; font-size:12px; background:#fff; position:sticky; left:0; z-index:2;
+  text-align:left; font-size:13px; background:var(--surface); position:sticky; left:0; z-index:2;
   max-width:280px; white-space:normal; padding:8px 10px; border-right:2px solid var(--line);
 }
-.matrix .colhead-group{background:var(--ink); color:#fff; font-family:var(--font-mono); font-size:10px;}
+.matrix .colhead-group{background:var(--solid); color:#fff; font-family:var(--font-mono); font-size:13px;}
 .matrix th.rowhead-corner{position:sticky; left:0; top:0; z-index:3; background:var(--line-soft);}
 
 .empty-state{
@@ -265,38 +237,38 @@ table{border-collapse:collapse; width:100%;}
 }
 .empty-state .glyph{font-size:28px; margin-bottom:10px;}
 .empty-state h4{color:var(--slate); font-size:14px; margin-bottom:6px;}
-.empty-state p{font-size:12.5px; max-width:360px; margin:0 auto;}
+.empty-state p{font-size:14px; max-width:360px; margin:0 auto;}
 
 .stat-row{display:flex; gap:14px; margin-bottom:20px; flex-wrap:wrap;}
 .stat-box{
-  flex:1; min-width:150px; background:#fff; border:1px solid var(--line); border-radius:9px; padding:14px 16px;
+  flex:1; min-width:150px; background:var(--surface); border:1px solid var(--line); border-radius:9px; padding:14px 16px;
 }
 .stat-box .num{font-family:var(--font-display); font-size:26px; font-weight:600;}
-.stat-box .lbl{font-size:11.5px; color:var(--slate); margin-top:2px;}
+.stat-box .lbl{font-size:13px; color:var(--slate); margin-top:2px;}
 
 .report-controls{display:flex; gap:16px; align-items:flex-end; flex-wrap:wrap;}
 .summary-line{
   display:flex; gap:22px; padding:14px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line);
   margin:16px 0 20px 0; flex-wrap:wrap;
 }
-.summary-line div{font-size:12px; color:var(--slate);}
-.summary-line b{font-family:var(--font-mono); font-size:15px; color:var(--ink); display:block;}
+.summary-line div{font-size:13px; color:var(--slate);}
+.summary-line b{font-family:var(--font-mono); font-size:15px; color:var(--text); display:block;}
 
 .toast{
   position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(12px);
-  background:var(--ink); color:#fff; padding:10px 18px; border-radius:8px; font-size:12.5px;
+  background:var(--solid); color:#fff; padding:10px 18px; border-radius:8px; font-size:14px;
   opacity:0; pointer-events:none; transition:all .25s ease; z-index:50; box-shadow:var(--shadow);
 }
 .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
 
-.note{font-size:12px; color:var(--slate); background:var(--line-soft); border-radius:7px; padding:9px 12px; margin-top:4px;}
+.note{font-size:13px; color:var(--slate); background:var(--line-soft); border-radius:7px; padding:9px 12px; margin-top:4px;}
 
 /* Charts */
 .chart-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
-.chart-box{position:relative; height:250px; background:#fff; border:1px solid var(--line-soft); border-radius:8px; padding:8px;}
+.chart-box{position:relative; height:250px; background:var(--surface); border:1px solid var(--line-soft); border-radius:8px; padding:8px;}
 @media (max-width:900px){.chart-grid{grid-template-columns:1fr;}}
 .calc-cell{font-family:var(--font-mono); font-weight:600; text-align:right;}
-.savestate{font-family:var(--font-mono); font-size:10px; color:#6B7683; padding:0 20px 10px;}
+.savestate{font-family:var(--font-mono); font-size:13px; color:var(--bar-fg2); padding:0 20px 10px;}
 
 /* Print styles for the Report */
 @media print{
@@ -309,15 +281,21 @@ table{border-collapse:collapse; width:100%;}
 }
 
 @media (max-width:900px){
-  #sidebar{position:fixed; z-index:20; transform:translateX(-100%); transition:transform .2s ease;}
-  #sidebar.open{transform:translateX(0);}
+  /* The steps become a scrolling strip on top, so they stay reachable on a phone */
+  #app, #sidebar{display:block;}
+  #sidebar{position:static; width:100%; height:auto;}
+  .brand{padding:14px 16px;} .brand .sub{display:none;}
+  .steps{display:flex; overflow-x:auto; margin:0;}
+  .step{flex:0 0 auto; padding:12px 14px;}
+  .sidebar-foot{flex-direction:row; flex-wrap:wrap; padding:12px 16px;}
   #content{padding:20px 16px;}
   #topbar{padding:14px 16px;}
   .grid-2, .grid-4{grid-template-columns:1fr;}
 }
 </style>
+<link rel="stylesheet" href="/theme.css"/>
 </head>
-<body>
+<body data-app="abet">
 
 <div id="app">
   <!-- ============ SIDEBAR ============ -->
@@ -333,7 +311,7 @@ table{border-collapse:collapse; width:100%;}
       <button class="ghost-btn" id="btnImport">⬆ Import data (.json)</button>
       <input type="file" id="fileImport" accept="application/json">
       <button class="ghost-btn" id="btnSample">✦ Load example course</button>
-      <button class="ghost-btn" id="btnReset" style="color:#E39C8A;">↺ Reset everything</button>
+      <button class="ghost-btn" id="btnReset" >↺ Reset everything</button>
     </div>
     <div class="savestate" id="saveState">autosave: on</div>
   </nav>
@@ -510,7 +488,7 @@ table{border-collapse:collapse; width:100%;}
           <div style="margin-bottom:6px;">
             <div class="section-label">Instructor Course Assessment Report</div>
             <h2 id="rptTitle">—</h2>
-            <div class="mono" id="rptMeta" style="color:var(--slate); font-size:12px; margin-top:4px;"></div>
+            <div class="mono" id="rptMeta" style="color:var(--slate); font-size:13px; margin-top:4px;"></div>
           </div>
           <div class="summary-line" id="rptSummary"></div>
 
@@ -941,7 +919,7 @@ function renderOutcomeList(containerId, arr, prefix, onRemove){
   }
   el.innerHTML = arr.map((o,idx)=>`
     <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
-      <span class="mono" style="color:var(--teal); font-weight:700; font-size:12px; width:34px;">${prefix}${idx+1}</span>
+      <span class="mono" style="color:var(--link); font-weight:700; font-size:13px; width:34px;">${prefix}${idx+1}</span>
       <input data-kind="${containerId}" data-id="${o.id}" value="${escapeHtml(o.text)}" style="flex:1; padding:8px 10px; border:1px solid var(--line); border-radius:7px;">
       <button class="icon-btn" data-remove="${containerId}" data-id="${o.id}" title="Remove">✕</button>
     </div>`).join('');
@@ -1033,9 +1011,9 @@ function renderGroupsEditor(){
       <div style="display:flex; flex-wrap:wrap; gap:8px;">
         ${g.items.map(it=>`
           <div style="display:flex; align-items:center; gap:6px; background:var(--line-soft); border-radius:7px; padding:5px 8px;">
-            <input data-itemname="${it.id}" value="${escapeAttr(it.name)}" style="width:66px; border:none; background:transparent; font-size:12.5px; font-family:var(--font-mono);">
-            <span style="color:var(--slate-soft); font-size:11px;">max</span>
-            <input data-itemmax="${it.id}" type="number" step="any" value="${it.max}" style="width:50px; border:none; background:transparent; font-size:12.5px; font-family:var(--font-mono);">
+            <input data-itemname="${it.id}" value="${escapeAttr(it.name)}" style="width:66px; border:none; background:transparent; font-size:14px; font-family:var(--font-mono);">
+            <span style="color:var(--slate-soft); font-size:13px;">max</span>
+            <input data-itemmax="${it.id}" type="number" step="any" value="${it.max}" style="width:50px; border:none; background:transparent; font-size:14px; font-family:var(--font-mono);">
             <button class="icon-btn" data-removeitem="${it.id}" data-group="${g.id}">✕</button>
           </div>`).join('')}
       </div>
@@ -1111,15 +1089,15 @@ function renderGrades(){
   hint.textContent = `${items.length} item${items.length===1?'':'s'} × ${S.students.length} student row${S.students.length===1?'':'s'} — Enter/↑/↓ move between rows`;
 
   let head1 = `<th class="rowhead-corner" style="min-width:170px;">Student</th>`;
-  S.groups.forEach(g=>{ if(g.items.length) head1 += `<th colspan="${g.items.length}" style="background:var(--ink); color:#fff;">${escapeHtml(g.name)}</th>`; });
-  head1 += `<th rowspan="1" style="background:var(--teal); color:#fff;">Raise</th><th style="background:var(--teal); color:#fff;">Final</th><th style="background:var(--teal); color:#fff;">Grade</th>`;
+  S.groups.forEach(g=>{ if(g.items.length) head1 += `<th colspan="${g.items.length}" style="background:var(--solid); color:#fff;">${escapeHtml(g.name)}</th>`; });
+  head1 += `<th rowspan="1" style="background:var(--primary); color:#fff;">Raise</th><th style="background:var(--primary); color:#fff;">Final</th><th style="background:var(--primary); color:#fff;">Grade</th>`;
   let head2 = `<th class="rowhead-corner" style="top:29px;"></th>`;
   items.forEach(it=> head2 += `<th style="top:29px;">${escapeHtml(it.name)}<br><span style="color:var(--slate-soft); font-weight:400;">/${it.max}</span></th>`);
   head2 += `<th style="top:29px;">+</th><th style="top:29px;">/100</th><th style="top:29px;">A–F</th>`;
 
   let body = '';
   S.students.forEach((st, ri)=>{
-    body += `<tr><td class="rowhead" style="position:sticky; left:0; background:#fff; font-weight:500;">${escapeHtml(st.name||'(unnamed)')} <span class="mono" style="color:var(--slate-soft); font-size:10.5px;">${escapeHtml(st.sid||'')}</span></td>`;
+    body += `<tr><td class="rowhead" style="position:sticky; left:0; background:var(--surface); font-weight:500;">${escapeHtml(st.name||'(unnamed)')} <span class="mono" style="color:var(--slate-soft); font-size:13px;">${escapeHtml(st.sid||'')}</span></td>`;
     items.forEach((it, ci)=>{
       const v = (S.scores[st.id]||{})[it.id];
       body += `<td><input data-row="${ri}" data-col="${ci}" data-student="${st.id}" data-item="${it.id}" type="text" inputmode="decimal" value="${v!==undefined && v!==null ? v : ''}"></td>`;
@@ -1287,10 +1265,13 @@ function meterHTML(res){
    CHARTS (Chart.js — bars colored by achievement level)
    ============================================================ */
 const chartReg = {};
+// Charts are drawn once, so they read the theme's colours when drawn and are redrawn when it changes
+function themeColor(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+window.addEventListener('themechange', ()=>{ if(currentStep==='dashboard') renderDashboard(); else if(currentStep==='report') renderReport(); });
 function lvlColor(l){
   const cs = getComputedStyle(document.documentElement);
   const v = cs.getPropertyValue(l===4?'--l4':l===3?'--l3':l===2?'--l2':l===1?'--l1':'--slate-soft');
-  return (v||'#8A939B').trim();
+  return (v||'#56677e').trim();
 }
 function barChart(id, title, labels, data, colors, ymax){
   const el = document.getElementById(id);
@@ -1301,8 +1282,8 @@ function barChart(id, title, labels, data, colors, ymax){
     data:{labels, datasets:[{data, backgroundColor:colors, borderRadius:5}]},
     options:{
       responsive:true, maintainAspectRatio:false, animation:false,
-      plugins:{legend:{display:false}, title:{display:true, text:title, color:'#101826', font:{size:13, weight:'600', family:'Inter'}}},
-      scales:{y:{beginAtZero:true, max:ymax, grid:{color:'#EAEFEE'}}, x:{grid:{display:false}}}
+      plugins:{legend:{display:false}, title:{display:true, text:title, color:themeColor('--text'), font:{size:13, weight:'600', family:getComputedStyle(document.body).fontFamily}}},
+      scales:{y:{beginAtZero:true, max:ymax, grid:{color:themeColor('--hairline-2')}, ticks:{color:themeColor('--text-2')}}, x:{grid:{display:false}, ticks:{color:themeColor('--text-2')}}}
     }
   });
 }
@@ -1425,7 +1406,7 @@ function renderReport(){
     <div><b class="mono">${soShown.length}/${soRows.length}</b>Indicators shown</div>
     <div><b class="mono">${ploShown.length}/${ploRows.length}</b>PLOs shown</div>
     <div><b class="mono">${avgPct!==null?avgPct.toFixed(1)+'%':'—'}</b>Overall avg. achievement</div>
-    <div><b class="mono" style="color:${atRisk>0?'var(--rust)':'var(--teal)'};">${atRisk}</b>Outcomes at Level ≤2</div>
+    <div><b class="mono" style="color:${atRisk>0?'var(--rust)':'var(--accent)'};">${atRisk}</b>Outcomes at Level ≤2</div>
   `;
 
   document.getElementById('rptCLOs').innerHTML = sectionHTML('Course Learning Outcomes', cloShown, cloRows.length);
@@ -1438,7 +1419,7 @@ function sectionHTML(title, rows, totalCount){
     return `<div style="margin-top:18px;"><h3 style="font-size:14px; margin-bottom:8px;">${title}</h3><div class="note">No rows match the current filter.</div></div>`;
   }
   return `<div style="margin-top:18px;">
-    <h3 style="font-size:14px; margin-bottom:10px;">${title} <span style="color:var(--slate-soft); font-weight:400; font-size:12px;">(${rows.length} of ${totalCount})</span></h3>
+    <h3 style="font-size:14px; margin-bottom:10px;">${title} <span style="color:var(--slate-soft); font-weight:400; font-size:13px;">(${rows.length} of ${totalCount})</span></h3>
     ${rows.map(r=>outcomeCardHTML(r.label, '', r.text, r.res, '')).join('')}
   </div>`;
 }
