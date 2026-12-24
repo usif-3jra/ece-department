@@ -269,11 +269,15 @@ const App = {
       }).catch(() => {});
     }
     document.querySelector('[data-bs-target="#tab-ex"]').addEventListener('shown.bs.tab', () => Ex.loadProjects());
-    document.querySelector('[data-bs-target="#tab-tw"]').addEventListener('shown.bs.tab', () => TW.refreshProjectList());
+    document.querySelector('[data-bs-target="#tab-tw"]').addEventListener('shown.bs.tab', () => {
+      TW.refreshProjectList();
+      if (document.getElementById('tw-meet').classList.contains('active')) Meetings.open();
+    });
     document.querySelector('[data-bs-target="#tab-tw"]').addEventListener('hide.bs.tab', () => TW.stopPolling());
     document.querySelector('[data-bs-target="#tab-tasks"]').addEventListener('shown.bs.tab', () => Tasks.load());
     InactivityTimer.start();
     Tasks.load();
+    Res.pdfKind().catch(() => {});
   },
 
   async loadKPIs() {
@@ -2004,6 +2008,21 @@ const Res = {
   abetByType:   {},
   abetByProgram:{},
   statsByType:  {},
+  _view:        null,   // what the tab shows now, for the simple PDF
+  _simple:      false,
+
+  // Reads the admin's choice, so that the button always says which PDF it gives
+  async pdfKind() {
+    const r = await gsrAuth('getSimpleReport');
+    if (!r || !r.success) throw new Error((r && r.message) || 'The report setting could not be read.');
+    this.showPdfKind(r.enabled);
+    return r.enabled;
+  },
+  showPdfKind(simple) {
+    this._simple = simple;
+    const k = document.getElementById('export-pdf-kind');
+    if (k) k.textContent = simple ? '(Simple)' : '(Detailed)';
+  },
 
   _setExportEnabled(enabled) {
     const btn = document.getElementById('btn-export-pdf');
@@ -2072,7 +2091,9 @@ const Res = {
     });
     this._render(filtered);
     const abetForView = program && this.abetByProgram[program] ? this.abetByProgram[program] : this.abetByType;
-    this._renderSummary(abetForView, program ? this._computeStats(filtered) : this.statsByType);
+    const statsForView = program ? this._computeStats(filtered) : this.statsByType;
+    this._renderSummary(abetForView, statsForView);
+    this._view = { rows: filtered, abet: abetForView, stats: statsForView, type, program };
     this._setExportEnabled(filtered.length > 0);
   },
 
@@ -2306,6 +2327,7 @@ const Res = {
   async exportPDF() {
     Spinner.show();
     try {
+      if (await this.pdfKind()) { await this.exportSimplePDF(); return; }
       const res = await gsrAuth('getDetailedResults');
       if (!res.success) { Toast.show(res.message || 'Failed to load data.', 'error'); return; }
       if (!res.projects || !res.projects.length) { Toast.show('No projects to export.', 'warning'); return; }
@@ -2885,6 +2907,86 @@ const Res = {
       }
     } catch (e) { Toast.show('PDF error: ' + (e.message || e), 'error'); console.error(e); }
     finally { Spinner.hide(); }
+  },
+
+  // ── Simple report: the Final Results tab on paper, and nothing else ───
+  async exportSimplePDF() {
+    const v = this._view;
+    if (!v || !v.rows.length) { Toast.show('Load results first.', 'warning'); return; }
+    const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const W = 297, H = 210, M = 14, cW = W - 2 * M, FOOT = 16;
+    const navy = [10, 35, 66], soft = [86, 103, 126], line = [185, 207, 235], pale = [219, 231, 246];
+    const ink = { ok: [23, 113, 74], warn: [138, 90, 0], bad: [179, 38, 30] };
+    const fill = { ok: [227, 244, 234], info: [219, 231, 246], warn: [253, 241, 211], bad: [252, 232, 230] };
+    const logo = await new Promise(done => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); done({ url: c.toDataURL('image/png'), r: i.height / i.width }); }; i.onerror = () => done(null); i.src = '/logo_w.png'; });
+
+    // Heading
+    const terms = [...new Set(v.rows.map(r => { const p = Reg._projectsCache.find(x => x.Title === r.projectTitle); return p ? `${p.Semester} ${p.Year}` : ''; }).filter(Boolean))];
+    const scope = [v.type, v.program || (Auth.supervisor.isAdmin ? 'All programs' : Auth.supervisor.program), terms.length === 1 ? terms[0] : ''].filter(Boolean).join('  ·  ');
+    doc.setFillColor(...navy); doc.rect(0, 0, W, 25, 'F'); doc.setFillColor(212, 167, 44); doc.rect(0, 25, W, 0.9, 'F');
+    if (logo) { const h = 15; doc.addImage(logo.url, 'PNG', M, 5, h / logo.r, h, undefined, 'FAST'); }
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('FYP Final Results', W - M, 11.5, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text(scope, W - M, 18, { align: 'right' });
+
+    // The table of the tab, column by column
+    const letter = g => /^A/.test(g) ? 'ok' : /^B/.test(g) ? 'info' : /^C|^D/.test(g) ? 'warn' : 'bad';
+    const val = (a, b) => a !== undefined ? a : b;
+    const mark = v.rows.some(r => r.outliersDetected), noPeer = v.rows.some(r => r.peerWarning), up = v.rows.some(r => r.boosted);
+    doc.autoTable({
+      startY: 32, margin: { left: M, right: M, top: 14, bottom: FOOT }, theme: 'grid', rowPageBreak: 'avoid',
+      styles: { fontSize: 8.5, cellPadding: { top: 1.9, bottom: 1.9, left: 1.8, right: 1.8 }, lineColor: line, lineWidth: 0.15, textColor: [19, 35, 58], valign: 'middle', halign: 'center' },
+      headStyles: { fillColor: pale, textColor: navy, fontStyle: 'bold' },
+      columnStyles: { 0: { cellWidth: 8 }, 1: { cellWidth: 39, halign: 'left', fontStyle: 'bold' }, 2: { cellWidth: 21 }, 3: { halign: 'left' }, 4: { cellWidth: 13 }, 5: { cellWidth: 20 }, 6: { cellWidth: 16 }, 7: { cellWidth: 23 }, 8: { cellWidth: 14 }, 9: { cellWidth: 14 }, 10: { cellWidth: 18, fontStyle: 'bold' }, 11: { cellWidth: 14, fontStyle: 'bold' } },
+      head: [['#', 'Student Name', 'Student ID', 'Project Title', 'Type', 'Teamwork %', 'Report %', 'Presentation %', 'Raw %', 'Adj. %', 'Final Grade', 'Letter Grade']],
+      body: v.rows.map((r, i) => [i + 1, r.studentName + (r.outliersDetected ? ' *' : ''), r.studentId, r.projectTitle, r.projectType, `${r.teamworkPct}%${r.peerWarning ? ' **' : ''}`, `${r.reportPct}%`, `${r.presPct}%`,
+        `${val(r.rawFinalGrade, r.finalGrade)}%`, `${val(r.filteredFinalGrade, r.finalGrade)}%`, `${r.finalGrade + (r.boosted ? 1 : 0)}%${r.boosted ? ' (+1)' : ''}`, r.letterGrade]),
+      didParseCell: d => {
+        if (d.section !== 'body') { if (d.column.index === 1 || d.column.index === 3) d.cell.styles.halign = 'left'; return; }
+        const r = v.rows[d.row.index];
+        if (d.column.index === 11) d.cell.styles.fillColor = fill[letter(r.letterGrade)];
+        if (val(r.rawFinalGrade, r.finalGrade) !== val(r.filteredFinalGrade, r.finalGrade)) { if (d.column.index === 8) d.cell.styles.fillColor = fill.warn; if (d.column.index === 9) d.cell.styles.fillColor = fill.ok; }
+      },
+    });
+    let y = doc.lastAutoTable.finalY + 5;
+    const room = h => { if (y + h > H - FOOT) { doc.addPage(); y = 16; } };
+    const notes = [mark && '* An outlier examiner score was excluded from Adj. %.', noPeer && '** No peer evaluations received, so the peer part counts as 0%.', up && '(+1) The grade was raised at a letter boundary.'].filter(Boolean);
+    if (notes.length) { room(5); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...soft); doc.text(notes.join('   '), M, y); y += 5; }
+
+    // The summary cards: average, standard deviation and ABET outcomes of each project type
+    const names = { abet1a: '1a', abet2a: '2a', abet2b: '2b', abet3a: '3a', abet3b: '3b', abet4a: '4a', abet5a: '5a', abet5b: '5b', abet7a: '7a' };
+    const gauge = (x, title, value, word, tone, share, ticks, range) => {
+      const w = (cW - 12) / 2;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...navy); doc.text(title, x, y);
+      doc.setFontSize(8); const tw = doc.getTextWidth(word) + 5; doc.setFillColor(...fill[tone]); doc.roundedRect(x + w - tw, y - 3.8, tw, 5.4, 1.2, 1.2, 'F'); doc.setTextColor(...ink[tone]); doc.text(word, x + w - 2.5, y, { align: 'right' });
+      doc.setFontSize(16); doc.text(value, x, y + 8);
+      doc.setFillColor(230, 236, 243); doc.roundedRect(x, y + 11, w, 4, 1.4, 1.4, 'F'); doc.setFillColor(...ink[tone]); if (share > 0.02) doc.roundedRect(x, y + 11, w * Math.min(1, share), 4, 1.4, 1.4, 'F');
+      doc.setDrawColor(59, 76, 99); doc.setLineWidth(0.4); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...soft);
+      ticks.forEach(t => { const tx = x + w * t[0]; doc.line(tx, y + 10.4, tx, y + 15.6); doc.text(t[1], tx, y + 18.8, { align: 'center' }); });
+      doc.text(range, x, y + 23.5);
+    };
+    for (const pt of ['FYP1', 'FYP2']) {
+      const s = v.stats[pt]; if (!s || !s.count || (v.type && v.type !== pt)) continue;
+      const mean = parseFloat(s.mean) || 0, sd = parseFloat(s.sd) || 0, abet = v.abet[pt] || {}, rows = Object.keys(names).filter(k => abet[k]);
+      room(48 + rows.length * 7.4); y += 3;
+      doc.setFillColor(...pale); doc.roundedRect(M, y, cW, 8.5, 1.5, 1.5, 'F'); doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...navy); doc.text(`${pt} Summary`, M + 3.5, y + 5.8);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(`${s.count} student${s.count !== 1 ? 's' : ''}`, W - M - 3.5, y + 5.8, { align: 'right' }); y += 15.5;
+      gauge(M, 'Average Grade', `${mean.toFixed(1)}%`, mean < 75 ? 'Below 75: action required' : mean > 90 ? 'Above 90: review grading' : 'Within range (75 to 90)', mean < 75 ? 'bad' : mean > 90 ? 'warn' : 'ok', mean / 100, [[0.75, '75'], [0.9, '90']], 'Accepted range: 75 to 90');
+      gauge(M + (cW + 12) / 2, 'Standard Deviation', sd.toFixed(2), sd < 5 ? 'Too uniform (below 5)' : sd > 15 ? 'High variance (above 15)' : 'Normal range (5 to 15)', sd < 5 ? 'warn' : sd > 15 ? 'bad' : 'ok', sd / 30, [[1 / 6, '5'], [0.5, '15']], 'Accepted range: 5 to 15. Scale: 0 to 30'); y += 28;
+      if (rows.length) {
+        doc.autoTable({
+          startY: y, margin: { left: M, right: M, top: 14, bottom: FOOT }, theme: 'grid', pageBreak: 'avoid', styles: { fontSize: 9, cellPadding: 1.7, lineColor: line, lineWidth: 0.15, textColor: [19, 35, 58] }, headStyles: { fillColor: pale, textColor: navy, fontStyle: 'bold' },
+          columnStyles: { 0: { cellWidth: cW * 0.5 }, 1: { halign: 'center', fontStyle: 'bold', cellWidth: cW * 0.25 }, 2: { halign: 'center', cellWidth: cW * 0.25 } },
+          head: [['ABET Outcomes (Aggregate)', { content: 'Achievement', styles: { halign: 'center' } }, { content: 'Level', styles: { halign: 'center' } }]],
+          body: rows.map(k => abet[k].notMeasured ? [`Outcome ${names[k]}`, { content: 'Not measured for this year', colSpan: 2, styles: { fontStyle: 'italic', textColor: soft } }] : [`Outcome ${names[k]}`, `${abet[k].pct}%`, { content: `Level ${abet[k].level}`, styles: { fontStyle: 'bold', fillColor: [null, fill.bad, fill.warn, fill.info, fill.ok][abet[k].level] } }]),
+        });
+        y = doc.lastAutoTable.finalY + 6;
+      }
+    }
+
+    const n = doc.internal.getNumberOfPages(), date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setDrawColor(...line); doc.setLineWidth(0.2); doc.line(M, H - 11, W - M, H - 11); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...soft); doc.text(`Beirut Arab University, Faculty of Engineering, ECE Department. ${date}`, M, H - 6.5); doc.text(`Page ${i} of ${n}`, W - M, H - 6.5, { align: 'right' }); }
+    doc.save(`FYP_Final_Results${[v.type, v.program, terms.length === 1 ? terms[0] : ''].filter(Boolean).map(t => '_' + t.replace(/[^A-Za-z0-9-]+/g, '_')).join('')}.pdf`);
+    Toast.show('The simple PDF is in your downloads.');
   },
 
   // ── Admin-only: FYP Statistics & Grade Distribution report ────────────
@@ -3523,6 +3625,7 @@ const Admin = {
     tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3"><span class="spinner-border spinner-border-sm me-2"></span>Loading…</td></tr>';
     this.loadDistributionAccess();
     this.loadExNamesAccess();
+    this.loadSimpleReport();
     this.loadBoostConfig();
     this.loadOutlierRule();
     try {
@@ -3703,6 +3806,24 @@ const Admin = {
       Toast.show(`Examiner names access saved — ${allowedIds.length} supervisor(s) granted.`);
     } catch(e) { Toast.show(e.message || e, 'error'); }
     finally { Spinner.hide(); }
+  },
+
+  _paintSimpleReport(on) {
+    document.getElementById('toggle-simple-report').checked = on;
+    document.getElementById('simple-report-label').textContent = on ? 'Enabled' : 'Disabled';
+    document.getElementById('simple-report-hint').textContent = on ? 'Export PDF gives the simple report.' : 'Export PDF gives the detailed report, with the grades of each project.';
+  },
+  async loadSimpleReport() {
+    try { this._paintSimpleReport(await Res.pdfKind()); }
+    catch(e) { document.getElementById('simple-report-label').textContent = 'The setting could not be loaded. Close this window and open it again.'; }
+  },
+  async saveSimpleReport(on) {
+    try {
+      const r = await gsrAuth('setSimpleReport', on);
+      if (!r || !r.success) throw new Error((r && r.message) || 'Failed to save.');
+      this._paintSimpleReport(on); Res.showPdfKind(on);
+      Toast.show(`Simple PDF report ${on ? 'enabled' : 'disabled'}.`);
+    } catch(e) { this._paintSimpleReport(!on); Toast.show('The setting was not saved. Please try again.', 'error'); }
   },
 
   _boostLabel(b) {

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Course File Evaluation — ECE Department</title>
+  <link rel="icon" type="image/png" href="https://usif-3jra.github.io/epme-study-plan/assets/Webpage%20logo.png"/>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/fonts/fonts.css"/>
+  <link rel="stylesheet" href="/course-file/course-file.css"/>
+  <link rel="stylesheet" href="/theme.css"/>
+  <style id="print-foot"></style>
+</head>
+<body data-app="course-file">
+
+<!-- ═══ SIGN IN ═══ -->
+<div id="scr-login" class="active">
+  <form class="login-card" id="login-form">
+    <img src="https://usif-3jra.github.io/epme-study-plan/assets/logo_ECE.png" alt="BAU" class="login-logo"/>
+    <h1 class="login-title">Course File Evaluation</h1>
+    <p class="login-sub">Your courses, grades and ABET reports, semester by semester</p>
+    <label class="login-label" for="inp-id">Supervisor ID</label>
+    <input id="inp-id" type="text" class="login-input" placeholder="e.g. F20170170" autocomplete="username" required/>
+    <label class="login-label" for="inp-pw">Password</label>
+    <input id="inp-pw" type="password" class="login-input" autocomplete="current-password" required/>
+    <div id="login-err" class="login-err" role="alert" hidden></div>
+    <button class="btn-login" id="btn-login" type="submit">Sign In</button>
+    <p class="login-hint">Use the same ID and password as the FYP system.</p>
+  </form>
+</div>
+
+<!-- ═══ THE SYSTEM ═══ -->
+<div id="app" hidden>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <img src="/logo_w.png" alt="BAU" class="topbar-logo"/>
+    <div class="topbar-sep"></div>
+    <div>
+      <div class="topbar-univ">Beirut Arab University</div>
+      <div class="topbar-title">Course File Evaluation</div>
+      <span class="topbar-sub"><span class="dept">ECE Department &middot; </span>v05-24-12-2026 R04</span>
+    </div>
+    <span class="topbar-name" id="who"></span>
+    <button class="btn-topbar" id="btn-out" type="button" aria-label="Logout"><span data-ic="out"></span><span>Logout</span></button>
+  </header>
+  <main id="main" tabindex="-1"></main>
+</div>
+
+<!-- ═══ ADD OR EDIT A COURSE ═══ -->
+<dialog id="dlg" aria-labelledby="dlg-title"><form id="dlg-form" novalidate></form></dialog>
+
+<!-- ═══ MESSAGES ═══ -->
+<div id="toast" role="status" aria-live="polite" popover="manual"></div>
+<div id="report-print" aria-hidden="true"></div>
+
+<script src="/course-file/calc.js"></script>
+<script src="/course-file/office.js"></script>
+<script src="/course-file/sheet.js"></script>
+<script src="/course-file/report.js"></script>
+<script src="/course-file/icons.js"></script>
+<script src="/course-file/app.js"></script>
+</body>
+</html>

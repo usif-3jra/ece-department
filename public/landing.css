@@ -66,6 +66,9 @@
 a.leaf:hover .up, a.leaf:focus-visible .up { background: var(--gold); color: var(--on-gold); transform: scale(1.05); } a.leaf:hover svg.i, a.leaf:focus-visible svg.i { color: inherit; }
 a.leaf:active .up { transform: scale(.98); } .lp .leaf:focus-visible { border-radius: 50%; }
 .leaf.off .up { background: var(--surface); color: var(--text-2); border: 1px solid var(--field-line); } .leaf.off .up > svg.i { color: var(--text-3); }
+.beta { border-radius: var(--r-chip); background: var(--gold); color: var(--on-gold); font: 600 13px/20px var(--font-body); padding: 2px 11px; white-space: nowrap; }
+.leaf .beta { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); padding: 0 10px; font-size: 12px; transition: background-color .3s var(--curve), color .3s var(--curve); } a.leaf:hover .beta, a.leaf:focus-visible .beta { background: var(--primary); color: #fff; }
+.sys .beta { position: absolute; top: 32px; right: 28px; } .sys .beta + h3 { padding-right: 72px; }
 .soon { position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: var(--r-chip); background: var(--tint-2); color: var(--on-tint); font: 500 12px/18px var(--font-body); white-space: nowrap; }
 .hub { position: absolute; inset: 0; margin: auto; width: 256px; height: 176px; display: grid; align-content: center; justify-items: center; gap: 16px; text-align: center; pointer-events: none; }
 .hub img { width: 168px; height: auto; filter: brightness(0); } [data-theme="night"] .hub img { filter: none; }

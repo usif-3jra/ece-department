@@ -102,7 +102,7 @@
             <i class="fas fa-key me-2 text-primary"></i>Change Password
           </a></li>
           <li><hr class="dropdown-divider"/></li>
-          <li><span class="dropdown-item-text" style="font-family:monospace;font-size:12px;color:var(--text-3);">v05-23-12-2026 R12</span></li>
+          <li><span class="dropdown-item-text" style="font-family:monospace;font-size:12px;color:var(--text-3);">v05-24-12-2026 R04</span></li>
         </ul>
       </div>
       <button class="btn btn-sm btn-danger" onclick="Auth.logout()" title="Logout">
@@ -245,7 +245,10 @@
       <div class="mt-5">
         <div class="section-hdr">
           <h5><i class="fas fa-list me-2 text-primary"></i>Registered Projects</h5>
-          <button class="btn btn-sm btn-outline-secondary" onclick="Reg.loadProjects()"><i class="fas fa-sync me-1"></i>Refresh</button>
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-sm btn-outline-primary" id="btn-groups-report" onclick="GroupsReport.open()"><i class="fas fa-file-lines me-1"></i>Groups Report</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="Reg.loadProjects()"><i class="fas fa-sync me-1"></i>Refresh</button>
+          </div>
         </div>
         <div class="table-responsive">
           <table class="table table-hover table-sm">
@@ -264,6 +267,7 @@
         <li class="nav-item" id="tw-config-nav-item"><button class="nav-link active" id="tw-config-tab-btn" data-bs-toggle="pill" data-bs-target="#tw-config">Config</button></li>
         <li class="nav-item"><button class="nav-link" id="tw-grade-tab-btn" data-bs-toggle="pill" data-bs-target="#tw-grade" onclick="TW.refreshProjectList()">Supervisor Grading</button></li>
         <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tw-peer" onclick="TW.onPeerTabShown()">Peer Evaluation QR</button></li>
+        <li class="nav-item"><button class="nav-link" id="tw-meet-tab-btn" data-bs-toggle="pill" data-bs-target="#tw-meet" onclick="TW.stopPolling(); Meetings.open()">Meetings Log</button></li>
       </ul>
 
       <div class="tab-content">
@@ -461,6 +465,15 @@
           </div>
         </div>
 
+        <!-- Meetings Log sub-tab (meeting-log.js) -->
+        <div class="tab-pane fade" id="tw-meet">
+          <div id="ml-pick" class="ml-pick d-none">
+            <label class="form-label" for="ml-group">Group</label>
+            <select id="ml-group" class="form-select"><option value="">Choose a group</option></select>
+          </div>
+          <div id="ml-body"><div class="ml-wait" role="status"><span class="spinner-border spinner-border-sm"></span> Loading your groups</div></div>
+        </div>
+
       </div><!-- end tw tab-content -->
     </div>
     <!-- end Tab 2 -->
@@ -589,7 +602,7 @@
           </select>
           <button class="btn btn-sm btn-primary" onclick="Res.load()"><i class="fas fa-sync me-1"></i>Load Results</button>
           <button class="btn btn-sm btn-outline-success" id="btn-export-excel" disabled onclick="Res.exportExcelSummary()" title="Downloads the summary table currently visible — student list + grade stats. For full rubric detail use Export PDF."><i class="fas fa-file-excel me-1"></i>Export Excel <small class="opacity-75">(Summary)</small></button>
-          <button class="btn btn-sm btn-outline-primary" id="btn-export-pdf" disabled onclick="Res.exportPDF()"><i class="fas fa-file-pdf me-1"></i>Export PDF <small class="opacity-75">(Detailed)</small></button>
+          <button class="btn btn-sm btn-outline-primary" id="btn-export-pdf" disabled onclick="Res.exportPDF()"><i class="fas fa-file-pdf me-1"></i>Export PDF <small class="opacity-75" id="export-pdf-kind">(Detailed)</small></button>
           <button class="btn btn-sm btn-outline-info d-none" id="btn-export-distribution" onclick="Res.exportDistributionReport()"><i class="fas fa-chart-bar me-1"></i>Distribution Report</button>
         </div>
       </div>
@@ -696,6 +709,27 @@
   </div>
 </div>
 
+<!-- ═══════════ MODAL: Groups Report ═══════════ -->
+<div class="modal fade" id="modalGroupsReport" tabindex="-1" aria-labelledby="groupsReportTitle">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="groupsReportTitle"><i class="fas fa-file-lines me-2"></i>Groups Report</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3">For each program: the groups, their supervisor, and the students with their IDs. FYP1 and FYP2 are listed separately. Untick a program to leave it out.</p>
+        <div id="groupsReportBody"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary me-auto" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-outline-primary" data-kind="pdf" onclick="GroupsReport.give('pdf', this)"><i class="fas fa-print me-2"></i>Print or save as PDF</button>
+        <button class="btn btn-primary" data-kind="word" onclick="GroupsReport.give('word', this)"><i class="fas fa-file-word me-2"></i>Download Word</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ═══════════ MODAL: Manage Users (Admin Only) ═══════════ -->
 <div class="modal fade" id="modalManageUsers" tabindex="-1" data-on-show="Admin.loadUsers()">
   <div class="modal-dialog modal-lg">
@@ -787,6 +821,23 @@
           <button class="btn btn-success btn-sm mt-2" onclick="Admin.saveExNamesAccess()">
             <i class="fas fa-eye me-1"></i>Save Access Permissions
           </button>
+        </div>
+
+        <!-- ── Simple PDF Report ── -->
+        <hr class="my-4"/>
+        <div>
+          <h6 class="mb-1 fw-bold">
+            <i class="fas fa-file-pdf me-2 text-primary"></i>Simple PDF Report
+          </h6>
+          <p class="text-muted small mb-2">
+            When enabled, Export PDF gives only what the Final Results tab shows: the results table, the average and the ABET outcomes, without the detailed grades of each project. It applies to every supervisor and to the admin.
+          </p>
+          <div class="form-check form-switch mb-1">
+            <input class="form-check-input" type="checkbox" id="toggle-simple-report"
+                   onchange="Admin.saveSimpleReport(this.checked)" style="cursor:pointer;"/>
+            <label class="form-check-label fw-medium" for="toggle-simple-report" id="simple-report-label">Loading…</label>
+          </div>
+          <p class="text-muted small mb-0" id="simple-report-hint"></p>
         </div>
 
         <!-- ── Grade Boost Boundaries ── -->
@@ -1121,5 +1172,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="/app.js"></script>
+<script src="/fyp-reports.js"></script>
+<script src="/meeting-log.js"></script>
 </body>
 </html>
