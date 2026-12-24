@@ -15,7 +15,7 @@ const MAIL_MAX_RECIPIENTS = 200;   // guard against a runaway paste in the maile
 
 // Bumped with every change, and compared against the page's own stamp so a
 // half-deployed build announces itself instead of behaving strangely.
-const API_BUILD = 'v05-23-12-2026 R12';
+const API_BUILD = 'v05-24-12-2026 R04';
 const MAX_TRIES         = 5;
 const LOCKOUT_MS        = 15 * 60 * 1000;
 const TOKEN_EXPIRY_DAYS = 30;
@@ -845,6 +845,91 @@ async function isMeetingDelegate(sql, supervisorId) {
   const rows = await sql`SELECT 1 FROM meeting_delegates WHERE supervisor_id = ${supervisorId}`;
   return rows.length > 0;
 }
+// ── Course File Evaluation ────────────────────────────────────────────────
+// One row per course an instructor teaches in a semester. The whole course (students, assessments,
+// grades, outcomes) is one JSON document, checked by the same rules the page uses. The table is new,
+// so v3 and v4, which share this database, never see it.
+const CourseCalc = require('../public/course-file/calc.js');
+const CF_MAX_BYTES = 900 * 1024;
+let _courseFileReady = false;
+async function ensureCourseFileTable(sql) {
+  if (_courseFileReady) return;
+  await sql`CREATE TABLE IF NOT EXISTS cf_courses (
+    id            SERIAL PRIMARY KEY,
+    supervisor_id TEXT NOT NULL,
+    code          TEXT NOT NULL,
+    name          TEXT NOT NULL DEFAULT '',
+    section       TEXT NOT NULL DEFAULT '',
+    program       TEXT NOT NULL DEFAULT '',
+    academic_year VARCHAR(9) NOT NULL,
+    semester      TEXT NOT NULL,
+    data          JSONB NOT NULL DEFAULT '{}',
+    summary       JSONB NOT NULL DEFAULT '{}',
+    rev           INT NOT NULL DEFAULT 1,
+    deleted_at    TIMESTAMPTZ,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`;
+  await sql`CREATE INDEX IF NOT EXISTS cf_courses_owner_idx ON cf_courses (supervisor_id)`;
+  _courseFileReady = true;
+}
+// Returns the tidy header fields of a course, or { error }
+function courseInfo(raw) {
+  const t = (v, n) => CourseCalc.text(v, n).replace(/\s+/g, ' ').trim(), r = raw && typeof raw === 'object' ? raw : {};
+  const c = { code: t(r.code, 20).toUpperCase(), name: t(r.name, 120), section: t(r.section, 20), program: t(r.program, 120), year: t(r.year, 9), semester: t(r.semester, 10) };
+  if (!c.code) return { error: 'Please enter the course code.' };
+  if (!c.name) return { error: 'Please enter the course name.' };
+  if (!CourseCalc.okYear(c.year)) return { error: 'Please choose the academic year.' };
+  if (!CourseCalc.SEMESTERS.includes(c.semester)) return { error: 'Please choose the semester.' };
+  return c;
+}
+const mapCourse = r => ({
+  id: r.id, code: r.code, name: r.name, section: r.section, program: r.program, year: r.academic_year, semester: r.semester,
+  summary: r.summary || {}, rev: Number(r.rev), updatedAt: r.updated_at, deleted: !!r.deleted_at,
+});
+
+// ── FYP meetings log ──────────────────────────────────────────────────────
+// The weekly meetings a supervisor holds with an FYP group. Both tables are new, so v3 and v4,
+// which share this database, never see them. (meeting_* tables belong to the department meetings.)
+let _fypMeetingsReady = false;
+async function ensureFypMeetingTables(sql) {
+  if (_fypMeetingsReady) return;
+  await sql`CREATE TABLE IF NOT EXISTS fyp_meetings (
+    id           SERIAL PRIMARY KEY,
+    project_id   TEXT NOT NULL,
+    meeting_date DATE NOT NULL,
+    start_time   TEXT NOT NULL,
+    minutes      INT  NOT NULL,
+    attendance   JSONB NOT NULL DEFAULT '[]',
+    covered      JSONB NOT NULL DEFAULT '[]',
+    upcoming     JSONB NOT NULL DEFAULT '[]',
+    created_by   TEXT NOT NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`;
+  await sql`CREATE INDEX IF NOT EXISTS fyp_meetings_project_idx ON fyp_meetings (project_id)`;
+  await sql`CREATE TABLE IF NOT EXISTS fyp_meeting_plans (
+    project_id TEXT PRIMARY KEY,
+    planned    INT NOT NULL
+  )`;
+  _fypMeetingsReady = true;
+}
+const FM_PLANNED = 14; // the usual number in a semester, unless the supervisor changes it
+const splitIds = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+// One point per line: trims, drops bullets and empty lines
+const pointList = v => (Array.isArray(v) ? v : []).map(x => String(x == null ? '' : x).replace(/[\u0000-\u001f]+/g, ' ').replace(/^\s*[-•*]\s+/, '').trim().slice(0, 600)).filter(Boolean).slice(0, 40);
+// Returns the checked fields of a meeting, or { error }
+function meetingInfo(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}, date = String(r.date || ''), time = String(r.time || ''), minutes = Number(r.minutes);
+  const d = /^\d{4}-\d\d-\d\d$/.test(date) ? new Date(date + 'T00:00:00Z') : null;
+  if (!d || isNaN(d) || d.toISOString().slice(0, 10) !== date || d.getUTCFullYear() < 2020) return { error: 'Please choose the date of the meeting.' };
+  // A day of slack: the server runs on UTC and Beirut is ahead of it
+  if (d.getTime() > Date.now() + 24 * 3600 * 1000) return { error: 'This date is in the future. A meeting is logged once it has been held.' };
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { error: 'Please choose the time the meeting started.' };
+  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 600) return { error: 'Please choose how long the meeting lasted, from 5 minutes to 10 hours.' };
+  return { date, time, minutes, covered: pointList(r.covered), upcoming: pointList(r.upcoming) };
+}
+
 // Robust admin check: accepts both the stored is_admin flag AND a direct ID match
 // (guards against sessions created before is_admin was reliably stored)
 function isAdminUser(session) {
@@ -4614,6 +4699,9 @@ module.exports = async function handler(req, res) {
         await sql`DELETE FROM examiner_grades WHERE project_id = ${projectId}`;
         await sql`DELETE FROM examiners WHERE project_id = ${projectId}`;
         await sql`DELETE FROM tw_grades WHERE project_id = ${projectId}`;
+        await ensureFypMeetingTables(sql);
+        await sql`DELETE FROM fyp_meetings WHERE project_id = ${projectId}`;
+        await sql`DELETE FROM fyp_meeting_plans WHERE project_id = ${projectId}`;
         await sql`DELETE FROM students WHERE project_id = ${projectId}`;
         await sql`DELETE FROM projects WHERE project_id = ${projectId}`;
         return ok({ success: true });
@@ -4634,6 +4722,26 @@ module.exports = async function handler(req, res) {
         const session = await verifySession(token);
         if (!session || !session.is_admin) return ok({ success: false, message: 'Unauthorized.' });
         await sql`INSERT INTO tw_config (config_key, config_value) VALUES ('outlier_rule_enabled', ${enabled ? '1' : '0'}) ON CONFLICT (config_key) DO UPDATE SET config_value = ${enabled ? '1' : '0'}`;
+        return ok({ success: true });
+      }
+
+      // ─── Simple PDF report ─────────────────────────────────────────────
+      // On: Export PDF gives only what the Final Results tab shows. Off: the detailed report, as before.
+
+      case 'getSimpleReport': {
+        const [token] = args;
+        const session = await verifySession(token);
+        if (!session) return ok({ success: false, message: 'Session expired.' });
+        const cfg3 = await getTWConfig();
+        return ok({ success: true, enabled: cfg3.simple_report === '1' });
+      }
+
+      case 'setSimpleReport': {
+        const [token, enabled] = args;
+        const session = await verifySession(token);
+        if (!session || !session.is_admin) return ok({ success: false, message: 'Unauthorized.' });
+        const v = enabled ? '1' : '0';
+        await sql`INSERT INTO tw_config (config_key, config_value) VALUES ('simple_report', ${v}) ON CONFLICT (config_key) DO UPDATE SET config_value = ${v}`;
         return ok({ success: true });
       }
 
@@ -4927,6 +5035,190 @@ module.exports = async function handler(req, res) {
         if (!session) return ok({ success: false, message: 'Session expired.' });
         const rows = await sql`SELECT supervisor_id, name, program FROM supervisors WHERE supervisor_id != ${ADMIN_ID} ORDER BY name`;
         return ok({ success: true, supervisors: rows });
+      }
+
+      // ─── Course File Evaluation ─────────────────────────────────────────
+      // Every query carries the signed-in instructor's ID, so nobody can open or change another's course.
+      // The admin is the one exception, and only for reading: cfAll lists every course and cfGet opens it.
+
+      case 'cfList': {
+        const [token] = args;
+        const session = await verifySession(token);
+        if (!session) return ok({ success: false, expired: true, message: 'Session expired.' });
+        await ensureCourseFileTable(sql);
+        const rows = await sql`SELECT id, code, name, section, program, academic_year, semester, summary, rev, updated_at, deleted_at
+                               FROM cf_courses WHERE supervisor_id = ${session.supervisor_id} ORDER BY code, section, id`;
+        return ok({ success: true, courses: rows.map(mapCourse) });
+      }
+
+      case 'cfGet': {
+        const [token, id] = args;
+        const session = await verifySession(token);
+        if (!session) return ok({ success: false, expired: true, message: 'Session expired.' });
+        await ensureCourseFileTable(sql);
+        const admin = isAdminUser(session);
+        const rows = await sql`SELECT * FROM cf_courses WHERE id = ${Number(id) || 0} AND (supervisor_id = ${session.supervisor_id} OR ${admin}) AND deleted_at IS NULL`;
+        if (!rows.length) return ok({ success: false, message: admin ? 'This course was not found. The instructor may have deleted it.' : 'This course was not found in your account.' });
+        const course = { ...mapCourse(rows[0]), data: CourseCalc.clean(rows[0].data) };
+        if (rows[0].supervisor_id !== session.supervisor_id) {
+          const who = await sql`SELECT name FROM supervisors WHERE supervisor_id = ${rows[0].supervisor_id}`;
+          course.readOnly = true;
+          course.instructor = who.length ? who[0].name : rows[0].supervisor_id;
+        }
+        return ok({ success: true, course });
+      }
+
+      case 'cfAll': {
+        const [token] = args;
+        const session = await verifySession(token);
+        if (!session) return ok({ success: false, expired: true, message: 'Session expired.' });
+        if (!isAdminUser(session)) return ok({ success: false, message: 'Only the admin can see all courses.' });
+        await ensureCourseFileTable(sql);
+        await ensureCampusColumn(sql);
+        const [rows, people] = await Promise.all([
+          sql`SELECT id, supervisor_id, code, name, section, program, academic_year, semester, summary, rev, updated_at, deleted_at
+              FROM cf_courses WHERE deleted_at IS NULL ORDER BY code, section, id`,
+          sql`SELECT supervisor_id, name, program, campus FROM supervisors WHERE supervisor_id != ${ADMIN_ID} ORDER BY name`,
+        ]);
+        return ok({
+          success: true,
+          courses: rows.map(r => ({ ...mapCourse(r), owner: r.supervisor_id })),
+          instructors: people.map(p => ({ id: p.supervisor_id, name: p.name, program: p.program || '', campus: p.campus || '' })),
+        });
+      }
+
+      case 'cfCreate': {
+        const [token, raw, data, copyFrom] = args;
+        const session = await verifySession(token);
+        if (!session) return ok({ success: false, expired: true, message: 'Session expired.' });
+        const c = courseInfo(raw);
+        if (c.error) return ok({ success: false, message: c.error });
+        await ensureCourseFileTable(sql);
+        const same = await sql`SELECT id FROM cf_courses WHERE supervisor_id = ${session.supervisor_id} AND code = ${c.code} AND section = ${c.section}
+                               AND academic_year = ${c.year} AND semester = ${c.semester} AND deleted_at IS NULL`;
+        if (same.length) return ok({ success: false, message: `You already have ${c.code} in ${c.semester} ${c.year}. If you teach another section, enter its name.` });
+        let clean = CourseCalc.clean(data);
+        if (copyFrom) {
+          const src = await sql`SELECT data FROM cf_courses WHERE id = ${Number(copyFrom) || 0} AND supervisor_id = ${session.supervisor_id}`;
+          if (!src.length) return ok({ success: false, message: 'The course to copy from was not found.' });
+          clean = CourseCalc.setupOnly(src[0].data);
+        }
+        const json = JSON.stringify(clean);
+        if (json.length > CF_MAX_BYTES) return ok({ success: false, message: 'This course is too large to save.' });
+        const rows = await sql`INSERT INTO cf_courses (supervisor_id, code, name, section, program, academic_year, semester, data, summary)
+          VALUES (${session.supervisor_id}, ${c.code}, ${c.name}, ${c.section}, ${c.program}, ${c.year}, ${c.semester}, ${json}::jsonb, ${JSON.stringify(CourseCalc.summary(clean))}::jsonb)
+          RETURNING *`;
+        return ok({ success: true, course: { ...mapCourse(rows[0]), data: clean } });
+      }
+
+      case 'cfSave': {
+        // rev is the version this page started from. If another tab or computer saved in between, nothing is
+        // overwritten and the page is told, unless the instructor then chooses to keep this version (force).
+        const [token, id, rev, raw, data, force] = args;
+        const session = await verifySession(token);
+        if (!session) return ok({ success: false, expired: true, message: 'Session expired.' });
+        const c = courseInfo(raw);
+        if (c.error) return ok({ success: false, message: c.error });
+        await ensureCourseFileTable(sql);
+        const clean = CourseCalc.clean(data), json = JSON.stringify(clean);
+        if (json.length > CF_MAX_BYTES) return ok({ success: false, message: 'This course is too large to save.' });
+        const rows = await sql`UPDATE cf_courses SET code = ${c.code}, name = ${c.name}, section = ${c.section}, program = ${c.program},
+            academic_year = ${c.year}, semester = ${c.semester}, data = ${json}::jsonb, summary = ${JSON.stringify(CourseCalc.summary(clean))}::jsonb,
+            rev = rev + 1, updated_at = NOW()
+          WHERE id = ${Number(id) || 0} AND supervisor_id = ${session.supervisor_id} AND deleted_at IS NULL AND (rev = ${Number(rev) || 0} OR ${!!force})
+          RETURNING rev, updated_at`;
+        if (rows.length) return ok({ success: true, rev: Number(rows[0].rev), updatedAt: rows[0].updated_at });
+        const now = await sql`SELECT rev, updated_at FROM cf_courses WHERE id = ${Number(id) || 0} AND supervisor_id = ${session.supervisor_id} AND deleted_at IS NULL`;
+        if (!now.length) return ok({ success: false, message: 'This course was not found in your account.' });
+        return ok({ success: false, conflict: true, updatedAt: now[0].updated_at, message: 'This course was changed in another tab or on another computer.' });
+      }
+
+      case 'cfDelete': {
+        // Kept in the table and restorable: a semester of grades is too much to lose to one click
+        const [token, id, restore] = args;
+        const session = await verifySession(token);
+        if (!session) return ok({ success: false, expired: true, message: 'Session expired.' });
+        await ensureCourseFileTable(sql);
+        const when = restore ? null : new Date().toISOString();
+        const rows = await sql`UPDATE cf_courses SET deleted_at = ${when}::timestamptz WHERE id = ${Number(id) || 0} AND supervisor_id = ${session.supervisor_id} RETURNING id`;
+        return ok(rows.length ? { success: true } : { success: false, message: 'This course was not found in your account.' });
+      }
+
+      // ─── FYP meetings log ───────────────────────────────────────────────
+      // A supervisor works with the groups they supervise. The admin can read every group's log, but not change it.
+
+      case 'fmGroups': {
+        const [token] = args;
+        const session = await verifySession(token);
+        if (!session) return ok({ success: false, expired: true, message: 'Session expired.' });
+        await ensureFypMeetingTables(sql);
+        const [projects, counts] = await Promise.all([
+          sql`SELECT project_id, title, type, supervisors FROM projects ORDER BY type, title`,
+          sql`SELECT project_id, COUNT(*) AS c FROM fyp_meetings GROUP BY project_id`,
+        ]);
+        const me = session.supervisor_id.trim().toLowerCase(), admin = isAdminUser(session);
+        const held = Object.fromEntries(counts.map(c => [c.project_id, Number(c.c)]));
+        return ok({ success: true, groups: projects
+          .map(p => ({ id: p.project_id, title: p.title, type: p.type, mine: splitIds(p.supervisors).some(s => s.toLowerCase() === me), held: held[p.project_id] || 0 }))
+          .filter(p => p.mine || admin) });
+      }
+
+      case 'fmGet':
+      case 'fmSave':
+      case 'fmDelete':
+      case 'fmPlan': {
+        const [token, projectId] = args;
+        const session = await verifySession(token);
+        if (!session) return ok({ success: false, expired: true, message: 'Session expired.' });
+        await ensureFypMeetingTables(sql);
+        const found = await sql`SELECT * FROM projects WHERE project_id = ${String(projectId || '')}`;
+        const p = found[0], me = session.supervisor_id.trim().toLowerCase();
+        const mine = !!p && splitIds(p.supervisors).some(s => s.toLowerCase() === me);
+        if (!p || !(mine || (action === 'fmGet' && isAdminUser(session))))
+          return ok({ success: false, message: p && isAdminUser(session) ? 'Only the supervisor of this group can change its meetings.' : 'This group was not found in your projects.' });
+        const students = (await sql`SELECT student_id, student_name FROM students WHERE project_id = ${p.project_id} ORDER BY student_name`)
+          .map(s => ({ id: s.student_id, name: s.student_name }));
+
+        if (action === 'fmSave') {
+          const m = meetingInfo(args[2]);
+          if (m.error) return ok({ success: false, message: m.error });
+          const id = Number(args[2].id) || 0;
+          const old = id ? (await sql`SELECT attendance FROM fyp_meetings WHERE id = ${id} AND project_id = ${p.project_id}`)[0] : null;
+          if (id && !old) return ok({ success: false, message: 'This meeting was deleted. Refresh the page to see the current list.' });
+          const same = await sql`SELECT id FROM fyp_meetings WHERE project_id = ${p.project_id} AND meeting_date = ${m.date}::date AND start_time = ${m.time} AND id <> ${id}`;
+          if (same.length) return ok({ success: false, message: 'A meeting at this date and time is already in the log.' });
+          // Names come from the group itself. Someone who has left the group stays in the meetings they were part of
+          const known = new Map([...((old && old.attendance) || []), ...students].map(s => [String(s.id), s.name]));
+          const seen = new Set();
+          const att = (Array.isArray(args[2].attendance) ? args[2].attendance : [])
+            .filter(a => a && typeof a.present === 'boolean' && known.has(String(a.id)) && !seen.has(String(a.id)) && seen.add(String(a.id)))
+            .map(a => ({ id: String(a.id), name: known.get(String(a.id)), present: a.present }));
+          if (students.length && !att.length) return ok({ success: false, message: 'Please mark who attended.' });
+          const A = JSON.stringify(att), C = JSON.stringify(m.covered), U = JSON.stringify(m.upcoming);
+          if (id) await sql`UPDATE fyp_meetings SET meeting_date = ${m.date}::date, start_time = ${m.time}, minutes = ${m.minutes}, attendance = ${A}::jsonb, covered = ${C}::jsonb, upcoming = ${U}::jsonb, updated_at = NOW() WHERE id = ${id} AND project_id = ${p.project_id}`;
+          else await sql`INSERT INTO fyp_meetings (project_id, meeting_date, start_time, minutes, attendance, covered, upcoming, created_by)
+                         VALUES (${p.project_id}, ${m.date}::date, ${m.time}, ${m.minutes}, ${A}::jsonb, ${C}::jsonb, ${U}::jsonb, ${session.supervisor_id})`;
+        }
+        if (action === 'fmDelete') await sql`DELETE FROM fyp_meetings WHERE id = ${Number(args[2]) || 0} AND project_id = ${p.project_id}`;
+        if (action === 'fmPlan') {
+          const n = Number(args[2]);
+          if (!Number.isInteger(n) || n < 4 || n > 60) return ok({ success: false, message: 'The number of planned meetings must be between 4 and 60.' });
+          await sql`INSERT INTO fyp_meeting_plans (project_id, planned) VALUES (${p.project_id}, ${n}) ON CONFLICT (project_id) DO UPDATE SET planned = ${n}`;
+        }
+
+        // Every change answers with the whole log, so the page always shows what is stored
+        const [rows, plan, sups] = await Promise.all([
+          sql`SELECT id, to_char(meeting_date, 'YYYY-MM-DD') AS date, start_time, minutes, attendance, covered, upcoming
+              FROM fyp_meetings WHERE project_id = ${p.project_id} ORDER BY meeting_date, start_time, id`,
+          sql`SELECT planned FROM fyp_meeting_plans WHERE project_id = ${p.project_id}`,
+          sql`SELECT supervisor_id, name FROM supervisors`,
+        ]);
+        return ok({ success: true, group: {
+          id: p.project_id, title: p.title, type: p.type, semester: p.semester || '', year: p.year || '', program: p.program_type || '',
+          supervisors: splitIds(p.supervisors).map(s => (sups.find(x => x.supervisor_id.toLowerCase() === s.toLowerCase()) || { name: s }).name),
+          students, readOnly: !mine, planned: plan.length ? Number(plan[0].planned) : FM_PLANNED,
+          meetings: rows.map(r => ({ id: r.id, date: r.date, time: r.start_time, minutes: Number(r.minutes), attendance: r.attendance || [], covered: r.covered || [], upcoming: r.upcoming || [] })),
+        } });
       }
 
       default:
