@@ -15,7 +15,7 @@ const MAIL_MAX_RECIPIENTS = 200;   // guard against a runaway paste in the maile
 
 // Bumped with every change, and compared against the page's own stamp so a
 // half-deployed build announces itself instead of behaving strangely.
-const API_BUILD = 'v05-24-12-2026 R05';
+const API_BUILD = 'v05-25-12-2026 R01';
 const MAX_TRIES         = 5;
 const LOCKOUT_MS        = 15 * 60 * 1000;
 const TOKEN_EXPIRY_DAYS = 30;
@@ -914,6 +914,36 @@ async function ensureFypMeetingTables(sql) {
   )`;
   _fypMeetingsReady = true;
 }
+
+// ── Incomplete projects and removed examiners ─────────────────────────────
+// Both tables are new, so v3 and v4, which share this database, never see them.
+// fyp_incomplete: a project the admin marked INC. Its grades are kept, but no result depends on them.
+// fyp_examiners_removed: a safety copy of an examiner and their grades, made when the admin removes them.
+// One shared promise: the page asks for several lists at once, and two CREATE TABLE at the same moment can clash
+let _projectStatus = null;
+function ensureProjectStatusTables(sql) {
+  return _projectStatus || (_projectStatus = makeProjectStatusTables(sql).catch(e => { _projectStatus = null; throw e; }));
+}
+async function makeProjectStatusTables(sql) {
+  await sql`CREATE TABLE IF NOT EXISTS fyp_incomplete (
+    project_id TEXT PRIMARY KEY,
+    set_by     TEXT NOT NULL,
+    set_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`;
+  await sql`CREATE TABLE IF NOT EXISTS fyp_examiners_removed (
+    id         SERIAL PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    examiner   JSONB NOT NULL,
+    grades     JSONB NOT NULL DEFAULT '[]',
+    removed_by TEXT NOT NULL,
+    removed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`;
+}
+async function incompleteIds(sql) {
+  await ensureProjectStatusTables(sql);
+  return new Set((await sql`SELECT project_id FROM fyp_incomplete`).map(r => r.project_id));
+}
+
 const FM_PLANNED = 14; // the usual number in a semester, unless the supervisor changes it
 const splitIds = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
 // One point per line: trims, drops bullets and empty lines
@@ -1024,6 +1054,99 @@ module.exports = async function handler(req, res) {
         return found && found.program === prog;
       });
     });
+  }
+
+  // In results and reports a project belongs to one program: that of its main supervisor, the first in the list.
+  // A co-supervisor from another program does not bring it into that program.
+  function withMainProgram(allProjects, allSups) {
+    const programOf = {};
+    allSups.forEach(s => { programOf[s.supervisor_id] = s.program || ''; });
+    return allProjects.map(p => ({ ...p, program_type: programOf[String(p.supervisors || '').split(',')[0].trim()] || p.program_type || '' }));
+  }
+  function resultsProjects(session, allProjects, allSups) {
+    const all = withMainProgram(allProjects, allSups), prog = session.is_admin ? '' : (session.program || '');
+    return prog ? all.filter(p => p.program_type === prog) : all;
+  }
+
+  // What each project still lacks. A project marked INC lacks nothing: nobody waits for it
+  function gradingStatus({ projects, inc, allStudents, twGrades, peerEvals, exGrades, allExaminers }) {
+    // ── Per-project completeness ─────────────────────────────────────
+    const incompleteByType  = { FYP1: [], FYP2: [] };
+    const projectCompletion = {}; // pid → true if fully complete
+
+    projects.forEach(proj => {
+      const pid      = proj.project_id;
+      const projType = String(proj.type || 'FYP1');
+      const key      = projType === 'FYP2' ? 'FYP2' : 'FYP1';
+      // Marked INC: shown as INC, and the other results do not wait for it
+      if (inc.has(pid)) { projectCompletion[pid] = true; return; }
+      const projStudents = allStudents.filter(s => s.project_id === pid);
+      const missing = [];
+
+      if (projStudents.length > 1) {
+        const peerSubmitters = new Set(peerEvals.filter(e => e.project_id === pid).map(e => e.evaluator_id));
+        projStudents.forEach(s => { if (!peerSubmitters.has(s.student_id)) missing.push(`Peer eval not submitted by ${s.student_name}`); });
+      }
+
+      if (!twGrades.some(g => g.project_id === pid))
+        missing.push('Teamwork grades not submitted by supervisor');
+
+      const projExaminers = allExaminers.filter(e => e.project_id === pid);
+      if (!projExaminers.length) missing.push('No examiners assigned yet');
+      else if (projExaminers.every(e => e.examiner_type === 'Industry')) missing.push('No examiner assigned to grade the Report');
+      projExaminers.forEach(examiner => {
+        const name  = examiner.examiner_name || examiner.examiner_email;
+        const eType = examiner.examiner_type;
+        if (examiner.status === 'Assigned') { missing.push(`${name} (${eType}) — invitation email not yet sent`); return; }
+        const eg      = exGrades.filter(g => g.assignment_id === examiner.assignment_id);
+        const hasRep  = eg.some(g => g.category === 'Report');
+        const hasPres = eg.some(g => g.category === 'Presentation');
+        if (eType === 'Industry') { if (!hasPres) missing.push(`${name} (Industry) — Presentation grades missing`); }
+        else { if (!hasRep) missing.push(`${name} (${eType}) — Report grades missing`); if (!hasPres) missing.push(`${name} (${eType}) — Presentation grades missing`); }
+      });
+
+      projectCompletion[pid] = missing.length === 0;
+      if (missing.length) incompleteByType[key].push({ title: String(proj.title || pid), missing });
+    });
+
+    return { incompleteByType, projectCompletion };
+  }
+
+  // Which projects may appear in Final Results and in the simple, detailed and Excel reports.
+  // Supervisors: a type (FYP1, FYP2) only when all its projects in their program are finished or marked INC.
+  // Admin: every finished project of any program, without waiting for the others.
+  function resultsGate(session, data) {
+    const { projects } = data;
+    const { incompleteByType, projectCompletion } = gradingStatus(data);
+    const showableProjectIds = new Set();
+    const completeTypes = [];
+    ['FYP1', 'FYP2'].forEach(pt => {
+      const ofType = projects.filter(p => (String(p.type || 'FYP1') === 'FYP2' ? 'FYP2' : 'FYP1') === pt);
+      if (!ofType.length) return;
+      const complete = !incompleteByType[pt].length;
+      if (complete) completeTypes.push(pt);
+      ofType.forEach(p => { if (complete || (session.is_admin && projectCompletion[p.project_id])) showableProjectIds.add(p.project_id); });
+    });
+    const waiting = Object.fromEntries(Object.entries(incompleteByType).filter(([, v]) => v.length));
+
+    if (!showableProjectIds.size)
+      return { refusal: { success: false, incomplete: true, incompleteByType: waiting,
+        message: !projects.length ? 'There are no projects to show results for.'
+          : session.is_admin ? 'No project is finished yet.'
+          : 'Results are available once all FYP1 or all FYP2 projects of your program are finished.' } };
+    return { showableProjectIds, incompleteByType: waiting, completeTypes };
+  }
+
+  async function hasDistributionAccess(session) {
+    if (session.is_admin) return true;
+    if (!_distAccessReady) {
+      await sql`CREATE TABLE IF NOT EXISTS distribution_report_access (
+        supervisor_id TEXT PRIMARY KEY,
+        granted_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`;
+      _distAccessReady = true;
+    }
+    return (await sql`SELECT 1 FROM distribution_report_access WHERE supervisor_id = ${session.supervisor_id}`).length > 0;
   }
 
   function pct(num, denom) { return denom > 0 ? (num / denom) * 100 : 0; }
@@ -2841,7 +2964,8 @@ module.exports = async function handler(req, res) {
           sql`SELECT * FROM supervisors`,
         ]);
         const filtered = await filterProjectsBySession(session, allProjects, allSups);
-        return ok(filtered.map(mapProject));
+        const inc = await incompleteIds(sql);
+        return ok(filtered.map(p => ({ ...mapProject(p), Incomplete: inc.has(p.project_id) })));
       }
 
       case 'getStudents': {
@@ -2881,7 +3005,8 @@ module.exports = async function handler(req, res) {
           const all = await sql`SELECT project_id, title, type, supervisors FROM projects ORDER BY title`;
           data = all.filter(p => (p.supervisors || '').split(',').map(x => x.trim().toLowerCase()).includes(needle));
         }
-        return ok(data.map(r => ({ ProjectID: r.project_id, Title: r.title, Type: r.type, Supervisors: r.supervisors || '' })));
+        const inc = await incompleteIds(sql);
+        return ok(data.map(r => ({ ProjectID: r.project_id, Title: r.title, Type: r.type, Supervisors: r.supervisors || '', Incomplete: inc.has(r.project_id) })));
       }
 
       case 'getSupervisedProjectsForGrading': {
@@ -2962,7 +3087,9 @@ module.exports = async function handler(req, res) {
           ]);
           const indRubric = await getIndividualRubric();
           const ts = new Date().toISOString();
+          const inc = await incompleteIds(sql); // no automatic 45% for a project whose work is not finished
           for (const proj of allProjects) {
+            if (inc.has(proj.project_id)) continue;
             const projStudents = allStudents.filter(s => s.project_id === proj.project_id);
             const projGrades   = existingGrades.filter(g => g.project_id === proj.project_id);
             for (const student of projStudents) {
@@ -3006,7 +3133,7 @@ module.exports = async function handler(req, res) {
         const dateLocked = twCfgG.week14_date && (() => { const w = new Date(twCfgG.week14_date); w.setHours(23,59,59,999); return new Date() > w; })();
         const isLockedG  = twCfgG.tw_locked === 'true' || dateLocked;
 
-        if (isLockedG) {
+        if (isLockedG && !(await incompleteIds(sql)).has(projectId)) {
           const [projStudents, existingG] = await Promise.all([
             sql`SELECT * FROM students WHERE project_id = ${projectId}`,
             sql`SELECT * FROM tw_grades WHERE project_id = ${projectId} AND grade_type = 'Individual'`,
@@ -3360,7 +3487,7 @@ module.exports = async function handler(req, res) {
         const [sessionToken, projectId, examiners, reportLink] = args;
         const session = await verifySession(sessionToken);
         if (!session) return ok({ success: false, message: 'Session expired.' });
-        const link = String(reportLink || '');
+        let link = String(reportLink || '');
         if (link && !link.startsWith('https://')) return ok({ success: false, message: 'Report link must use HTTPS.' });
 
         // Prevent any supervisor of this project from being assigned as an examiner
@@ -3377,21 +3504,29 @@ module.exports = async function handler(req, res) {
           }
         }
 
+        // The admin adds to the examiners already there. For a supervisor, the list sent is the whole list
+        const adding    = isAdminUser(session);
+        const existing  = await sql`SELECT * FROM examiners WHERE project_id = ${projectId}`;
+        const newEmails = (examiners || []).map(e => String(e.email).trim().toLowerCase());
+        if (!newEmails.length || newEmails.some(e => !e)) return ok({ success: false, message: 'Each examiner needs an email address.' });
+        if (new Set(newEmails).size !== newEmails.length) return ok({ success: false, message: 'The same examiner is listed twice.' });
+
         // Require at least one non-Industry examiner to ensure the Report is graded
-        const hasInternal = (examiners || []).some(e => e.type === 'Inside University' || e.type === 'Outside the Program/University');
+        const hasInternal = (examiners || []).some(e => e.type === 'Inside University' || e.type === 'Outside the Program/University')
+          || (adding && existing.some(e => e.examiner_type !== 'Industry' && !newEmails.includes(e.examiner_email.toLowerCase())));
         if (!hasInternal)
           return ok({ success: false, message: 'At least one Internal examiner must be assigned to ensure the Report component is graded.' });
 
-        const existing  = await sql`SELECT * FROM examiners WHERE project_id = ${projectId}`;
-        const newEmails = (examiners || []).map(e => String(e.email).toLowerCase());
-
         // Only remove examiners that were never emailed; keep Invited/Submitted ones
-        for (const old of existing) {
+        for (const old of adding ? [] : existing) {
           if (!newEmails.includes(old.examiner_email.toLowerCase()) && old.status === 'Assigned') {
             await sql`DELETE FROM examiner_grades WHERE assignment_id = ${old.assignment_id}`;
             await sql`DELETE FROM examiners WHERE assignment_id = ${old.assignment_id}`;
           }
         }
+
+        // Left empty by the admin: the new examiner gets the report link the others have
+        if (adding && !link) link = (existing.find(e => e.report_link) || {}).report_link || '';
 
         const assignments = [];
         const warnings    = [];
@@ -3447,10 +3582,17 @@ module.exports = async function handler(req, res) {
         const [sessionToken, assignmentId] = args;
         const session = await verifySession(sessionToken);
         if (!session) return ok({ success: false, message: 'Session expired.' });
-        const examinerRows = await sql`SELECT status FROM examiners WHERE assignment_id = ${assignmentId}`;
+        const examinerRows = await sql`SELECT * FROM examiners WHERE assignment_id = ${assignmentId}`;
         const examiner = examinerRows[0] || null;
         if (!examiner) return ok({ success: false, message: 'Examiner not found.' });
-        if (examiner.status !== 'Assigned') return ok({ success: false, message: 'Cannot remove an examiner after the invitation email has been sent.' });
+        if (examiner.status !== 'Assigned' && !isAdminUser(session)) return ok({ success: false, message: 'The invitation email has been sent, so only the admin can remove this examiner.' });
+        if (isAdminUser(session)) {
+          await ensureProjectStatusTables(sql);
+          const given = await sql`SELECT * FROM examiner_grades WHERE assignment_id = ${assignmentId}`;
+          const { token: _link, ...kept } = examiner; // the grading link is not kept
+          await sql`INSERT INTO fyp_examiners_removed (project_id, examiner, grades, removed_by)
+                    VALUES (${examiner.project_id}, ${JSON.stringify(kept)}::jsonb, ${JSON.stringify(given)}::jsonb, ${session.supervisor_id})`;
+        }
         await sql`DELETE FROM examiner_grades WHERE assignment_id = ${assignmentId}`;
         await sql`DELETE FROM examiners WHERE assignment_id = ${assignmentId}`;
         return ok({ success: true });
@@ -3737,7 +3879,13 @@ module.exports = async function handler(req, res) {
         const presW = parseFloat(cfg.presentation_weight || 30) / 100;
         const outlierRuleEnabled = cfg.outlier_rule_enabled !== '0';
 
-        let projects = await filterProjectsBySession(session, allProjects, allSups);
+        let projects = resultsProjects(session, allProjects, allSups);
+        const inc = await incompleteIds(sql); // marked INC by the admin: listed, never counted
+
+        // Same rule as the Final Results tab
+        const gate = resultsGate(session, { projects, inc, allStudents, twGrades, peerEvals, exGrades, allExaminers });
+        if (gate.refusal) return ok(gate.refusal);
+        projects = projects.filter(p => gate.showableProjectIds.has(p.project_id));
 
         let showExNames = isAdminUser(session);
         if (!showExNames) {
@@ -3841,7 +3989,7 @@ module.exports = async function handler(req, res) {
               isSolo: projStudents.length === 1,
               twDetails, peerDetails, indPct: rnd(indPct), peerPct: rnd(peerPct), twScore: rnd(twScore),
               repTable, presTable,
-              summary: {
+              summary: inc.has(pid) ? { incomplete: true, finalGrade: null, letterGrade: 'INC' } : {
                 teamworkPct: rnd(twScore),
                 reportPct: rnd(filtRepPct),
                 presPct: rnd(filtPresPct),
@@ -3854,11 +4002,11 @@ module.exports = async function handler(req, res) {
             };
           });
 
-          return { projectId: pid, title: proj.title || pid, type: projType, program: proj.program_type || '', supervisors: supNames, students: studentsData };
+          return { projectId: pid, title: proj.title || pid, type: projType, incomplete: inc.has(pid), program: proj.program_type || '', supervisors: supNames, students: studentsData };
         });
 
         // Statistics
-        const allSR = projectDetails.flatMap(p => p.students.map(s => ({ ...s.summary, pt: p.type })));
+        const allSR = projectDetails.filter(p => !p.incomplete).flatMap(p => p.students.map(s => ({ ...s.summary, pt: p.type })));
         const statsByType = {};
         ['FYP1','FYP2'].forEach(pt => {
           const gr = allSR.filter(r => r.pt === pt);
@@ -3871,7 +4019,7 @@ module.exports = async function handler(req, res) {
         // ABET
         const abetByType = {};
         ['FYP1','FYP2'].forEach(pt => {
-          const typeIds = new Set(projects.filter(p => p.type === pt).map(p => p.project_id));
+          const typeIds = new Set(projects.filter(p => p.type === pt && !inc.has(p.project_id)).map(p => p.project_id));
           if (!typeIds.size) return;
           const tIndG = twGrades.filter(g => typeIds.has(g.project_id) && g.grade_type === 'Individual');
           const tExG  = exGrades.filter(g => typeIds.has(g.project_id));
@@ -3906,23 +4054,40 @@ module.exports = async function handler(req, res) {
         const [sessionToken] = args;
         const session = await verifySession(sessionToken);
         if (!session) return ok({ success: false, message: 'Session expired.' });
-        if (!session.is_admin) return ok({ success: false, message: 'Only the admin can view this report.' });
+        if (!await hasDistributionAccess(session)) return ok({ success: false, message: 'Only the admin and the supervisors they chose can download this report.' });
 
-        const [allProjects, twGrades, peerEvals, exGrades, exCfg, peerCfg, allStudents, allExaminers] = await Promise.all([
+        const [projectRows, allTw, peerEvals, exGrades, exCfg, peerCfg, allStudents, allExaminers, allSups] = await Promise.all([
           sql`SELECT * FROM projects`,
-          sql`SELECT * FROM tw_grades WHERE grade_type = 'Individual'`,
+          sql`SELECT * FROM tw_grades`,
           sql`SELECT * FROM peer_evaluations`,
           sql`SELECT * FROM examiner_grades`,
           sql`SELECT * FROM examiner_config ORDER BY id`,
           sql`SELECT * FROM peer_config ORDER BY question_no`,
           sql`SELECT * FROM students`,
-          sql`SELECT assignment_id, project_id, examiner_type FROM examiners`,
+          sql`SELECT * FROM examiners`,
+          sql`SELECT * FROM supervisors`,
         ]);
+        const allProjects = withMainProgram(projectRows, allSups);
+        const twGrades = allTw.filter(g => g.grade_type === 'Individual');
+
+        // Everyone, the admin too, waits until all projects of all programs are finished or marked INC
+        const inc = await incompleteIds(sql);
+        const { projectCompletion } = gradingStatus({ projects: allProjects, inc, allStudents, twGrades: allTw, peerEvals, exGrades, allExaminers });
+        const unfinished = {};
+        allProjects.filter(p => !projectCompletion[p.project_id]).forEach(p => {
+          const k = `${p.program_type || 'Unspecified'}, ${p.type || 'FYP1'}`;
+          unfinished[k] = (unfinished[k] || 0) + 1;
+        });
+        if (Object.keys(unfinished).length) return ok({ success: false, incomplete: true, unfinished,
+          message: `The distribution report is available once all projects of all programs are finished. Not finished yet: ${Object.entries(unfinished).sort().map(([k, n]) => `${k} (${n})`).join('; ')}.` });
+
         const indRubric = await getIndividualRubric();
         const cfg = await getTWConfig();
 
         const projById = {};
         allProjects.forEach(p => { projById[p.project_id] = p; });
+
+        // Projects marked INC stay in the counts of projects, students and examiners, but not in any grade figure
 
         // Each entry = one graded criterion instance, normalized to a percentage
         const entries = [];
@@ -3930,7 +4095,7 @@ module.exports = async function handler(req, res) {
         // TW — Supervisor (Individual rubric)
         twGrades.forEach(g => {
           const proj = projById[g.project_id];
-          if (!proj) return;
+          if (!proj || inc.has(g.project_id)) return;
           const rub = indRubric.find(r => r.criterion === g.criterion);
           const max = rub ? Number(rub.maxGrade || 25) : 25;
           if (max <= 0) return;
@@ -3942,7 +4107,7 @@ module.exports = async function handler(req, res) {
         peerCfg.forEach(q => { peerMaxByQ[String(q.question_no)] = parseFloat(q.max_grade || 10); });
         peerEvals.forEach(e => {
           const proj = projById[e.project_id];
-          if (!proj) return;
+          if (!proj || inc.has(e.project_id)) return;
           const max = peerMaxByQ[String(e.question_no)] || 10;
           if (max <= 0) return;
           entries.push({ pct: (parseFloat(e.grade || 0) / max) * 100, program: proj.program_type || 'Unspecified', type: String(proj.type || 'FYP1'), category: 'Peer' });
@@ -3951,7 +4116,7 @@ module.exports = async function handler(req, res) {
         // Examiner — Report & Presentation
         exGrades.forEach(g => {
           const proj = projById[g.project_id];
-          if (!proj) return;
+          if (!proj || inc.has(g.project_id)) return;
           const projType = String(proj.type || 'FYP1');
           const cfgMatch = exCfg.find(c => c.criterion_name === g.criterion && c.category === g.category && (!c.project_type || c.project_type === projType));
           const max = cfgMatch ? parseFloat(cfgMatch.max_grade || 0) : 0;
@@ -3993,7 +4158,7 @@ module.exports = async function handler(req, res) {
 
         const studentGrades = allStudents.map(student => {
           const project = projById[student.project_id];
-          if (!project) return null;
+          if (!project || inc.has(student.project_id)) return null;
           const pt = String(project.type || 'FYP1');
           const prog = project.program_type || 'Unspecified';
 
@@ -4121,7 +4286,7 @@ module.exports = async function handler(req, res) {
 
         const now2 = new Date();
         return ok({ success: true, buckets: bucketLabels, overall, byType, byCategory, byProgram,
-          programs, programStats, grandTotal, avgByProgramType, avgOverall, gradingCounts,
+          programs, programStats, grandTotal, incompleteProjects: allProjects.filter(p => inc.has(p.project_id)).length, avgByProgramType, avgOverall, gradingCounts,
           meta: { year: `${now2.getFullYear()}–${now2.getFullYear()+1}`, semester: cfg.semester || '', department: 'ECE' } });
       }
 
@@ -4145,103 +4310,15 @@ module.exports = async function handler(req, res) {
         const cfg       = await getTWConfig();
         const indRubric = await getIndividualRubric();
 
-        let projects = await filterProjectsBySession(session, allProjects, allSups);
-        const programName = session.is_admin ? '' : (session.program || '');
+        let projects = resultsProjects(session, allProjects, allSups);
+        const inc = await incompleteIds(sql); // marked INC by the admin: listed, never counted
 
         const projectIds = new Set(projects.map(p => p.project_id));
         const students   = allStudents.filter(s => projectIds.has(s.project_id));
 
-        // ── Per-project completeness ─────────────────────────────────────
-        const incompleteByType  = { FYP1: [], FYP2: [] };
-        const projectCompletion = {}; // pid → true if fully complete
-
-        projects.forEach(proj => {
-          const pid      = proj.project_id;
-          const projType = String(proj.type || 'FYP1');
-          const key      = projType === 'FYP2' ? 'FYP2' : 'FYP1';
-          const projStudents = allStudents.filter(s => s.project_id === pid);
-          const missing = [];
-
-          if (projStudents.length > 1) {
-            const peerSubmitters = new Set(peerEvals.filter(e => e.project_id === pid).map(e => e.evaluator_id));
-            projStudents.forEach(s => { if (!peerSubmitters.has(s.student_id)) missing.push(`Peer eval not submitted by ${s.student_name}`); });
-          }
-
-          if (!twGrades.some(g => g.project_id === pid))
-            missing.push('Teamwork grades not submitted by supervisor');
-
-          const projExaminers = allExaminers.filter(e => e.project_id === pid);
-          if (!projExaminers.length) missing.push('No examiners assigned yet');
-          projExaminers.forEach(examiner => {
-            const name  = examiner.examiner_name || examiner.examiner_email;
-            const eType = examiner.examiner_type;
-            if (examiner.status === 'Assigned') { missing.push(`${name} (${eType}) — invitation email not yet sent`); return; }
-            const eg      = exGrades.filter(g => g.assignment_id === examiner.assignment_id);
-            const hasRep  = eg.some(g => g.category === 'Report');
-            const hasPres = eg.some(g => g.category === 'Presentation');
-            if (eType === 'Industry') { if (!hasPres) missing.push(`${name} (Industry) — Presentation grades missing`); }
-            else { if (!hasRep) missing.push(`${name} (${eType}) — Report grades missing`); if (!hasPres) missing.push(`${name} (${eType}) — Presentation grades missing`); }
-          });
-
-          projectCompletion[pid] = missing.length === 0;
-          if (missing.length) incompleteByType[key].push({ title: String(proj.title || pid), missing });
-        });
-
-        // ── Determine showable projects ──────────────────────────────────
-        const showableProjectIds   = new Set();
-        let   partialPendingByType = {};
-        let   completeTypes        = [];
-        let   incompleteOut        = {};
-
-        if (session.is_admin) {
-          // Admin: show any individually-complete project, no type-level blocking
-          projects.forEach(p => { if (projectCompletion[p.project_id]) showableProjectIds.add(p.project_id); });
-          if (showableProjectIds.size === 0)
-            return ok({ success: false, incomplete: true, program: '', incompleteByType: {}, message: 'No project has complete grading yet.' });
-        } else {
-          // Non-admin: program publish / unlock settings gate per-type visibility
-          let pubRows = [];
-          try {
-            if (!_pubSettingsReady) {
-              await sql`CREATE TABLE IF NOT EXISTS program_publish_settings (
-                program_name TEXT PRIMARY KEY, unlocked_fyp1 BOOLEAN NOT NULL DEFAULT FALSE,
-                unlocked_fyp2 BOOLEAN NOT NULL DEFAULT FALSE, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-              )`;
-              _pubSettingsReady = true;
-            }
-            pubRows = await sql`SELECT * FROM program_publish_settings`;
-          } catch {}
-          const pubMap = {};
-          pubRows.forEach(r => { pubMap[r.program_name] = r; });
-          const isUnlocked = (type) => {
-            const row = pubMap[programName];
-            if (!row) return false;
-            return type === 'FYP1' ? !!row.unlocked_fyp1 : !!row.unlocked_fyp2;
-          };
-
-          ['FYP1', 'FYP2'].forEach(pt => {
-            const typeProjects   = projects.filter(p => String(p.type || 'FYP1') === pt);
-            const typeIncomplete = incompleteByType[pt] || [];
-            const allComplete    = typeIncomplete.length === 0;
-            if (allComplete) {
-              completeTypes.push(pt);
-              typeProjects.forEach(p => showableProjectIds.add(p.project_id));
-            } else if (isUnlocked(pt)) {
-              const individually = typeProjects.filter(p => projectCompletion[p.project_id]);
-              if (individually.length) {
-                individually.forEach(p => showableProjectIds.add(p.project_id));
-                partialPendingByType[pt] = typeIncomplete;
-              }
-            }
-          });
-
-          incompleteOut = Object.fromEntries(
-            Object.entries(incompleteByType).filter(([t, v]) => v.length > 0 && !isUnlocked(t))
-          );
-
-          if (showableProjectIds.size === 0)
-            return ok({ success: false, incomplete: true, program: programName, incompleteByType: { ...incompleteOut, ...Object.fromEntries(Object.entries(incompleteByType).filter(([,v]) => v.length > 0)) }, message: 'No project type is fully graded yet.' });
-        }
+        const gate = resultsGate(session, { projects, inc, allStudents, twGrades, peerEvals, exGrades, allExaminers });
+        if (gate.refusal) return ok(gate.refusal);
+        const { showableProjectIds, completeTypes } = gate;
 
         // ── Compute results for showable projects ────────────────────────
         const showableStudents = students.filter(s => showableProjectIds.has(s.project_id));
@@ -4256,6 +4333,12 @@ module.exports = async function handler(req, res) {
         const results = showableStudents.map(student => {
           const project = projects.find(p => p.project_id === student.project_id);
           const pt      = project ? String(project.type || 'FYP1') : 'FYP1';
+          if (inc.has(student.project_id)) return {
+            studentId: student.student_id, studentName: student.student_name,
+            projectId: student.project_id, projectTitle: project ? project.title : '—',
+            projectType: pt, projectProgram: project ? (project.program_type || '') : '',
+            incomplete: true, finalGrade: null, letterGrade: 'INC',
+          };
 
           const ind    = twGrades.filter(g => g.student_id === student.student_id && g.grade_type === 'Individual');
           const indMax = indRubric.reduce((s, r) => s + Number(r.maxGrade||25), 0) || 100;
@@ -4317,10 +4400,11 @@ module.exports = async function handler(req, res) {
           };
         });
 
-        // ── ABET (only for projects in showableProjectIds) ───────────────
+        // ── ABET (only for projects in showableProjectIds that are not INC) ──
+        const countedIds = new Set([...showableProjectIds].filter(id => !inc.has(id)));
         const abetByType = {};
         ['FYP1','FYP2'].forEach(pt => {
-          const typeShowable = projects.filter(p => String(p.type||'FYP1') === pt && showableProjectIds.has(p.project_id));
+          const typeShowable = projects.filter(p => String(p.type||'FYP1') === pt && countedIds.has(p.project_id));
           if (!typeShowable.length) return;
           const typeIds = new Set(typeShowable.map(p => p.project_id));
           const tIndG   = twGrades.filter(g => typeIds.has(g.project_id) && g.grade_type === 'Individual');
@@ -4350,7 +4434,7 @@ module.exports = async function handler(req, res) {
         progNames.forEach(prog => {
           abetByProgram[prog] = {};
           ['FYP1','FYP2'].forEach(pt => {
-            const progProjs = projects.filter(p => String(p.type||'FYP1') === pt && (p.program_type||'Unspecified') === prog && showableProjectIds.has(p.project_id));
+            const progProjs = projects.filter(p => String(p.type||'FYP1') === pt && (p.program_type||'Unspecified') === prog && countedIds.has(p.project_id));
             if (!progProjs.length) return;
             const progIds = new Set(progProjs.map(p => p.project_id));
             const tIndG   = twGrades.filter(g => progIds.has(g.project_id) && g.grade_type === 'Individual');
@@ -4377,14 +4461,14 @@ module.exports = async function handler(req, res) {
 
         const statsByType = {};
         ['FYP1','FYP2'].forEach(pt => {
-          const gr = results.filter(r => r.projectType === pt);
+          const gr = results.filter(r => r.projectType === pt && !r.incomplete);
           if (!gr.length) return;
           const mean = gr.reduce((s,r)=>s+r.finalGrade,0)/gr.length;
           const sd   = Math.sqrt(gr.reduce((s,r)=>s+Math.pow(r.finalGrade-mean,2),0)/gr.length);
           statsByType[pt] = { count: gr.length, mean: rnd(mean), sd: rnd(sd) };
         });
 
-        return ok({ success: true, results, abetByType, abetByProgram, statsByType, incompleteByType: incompleteOut, completeTypes, partialPendingByType, outlierRuleEnabled });
+        return ok({ success: true, results, abetByType, abetByProgram, statsByType, incompleteByType: gate.incompleteByType, completeTypes, outlierRuleEnabled });
       }
 
       case 'updateProject': {
@@ -4599,16 +4683,7 @@ module.exports = async function handler(req, res) {
         const [sessionToken] = args;
         const session = await verifySession(sessionToken);
         if (!session) return ok({ success: false, message: 'Session expired.' });
-        if (session.is_admin) return ok({ success: true, canAccess: true });
-        if (!_distAccessReady) {
-          await sql`CREATE TABLE IF NOT EXISTS distribution_report_access (
-            supervisor_id TEXT PRIMARY KEY,
-            granted_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
-          )`;
-          _distAccessReady = true;
-        }
-        const rows = await sql`SELECT 1 FROM distribution_report_access WHERE supervisor_id = ${session.supervisor_id}`;
-        return ok({ success: true, canAccess: rows.length > 0 });
+        return ok({ success: true, canAccess: await hasDistributionAccess(session) });
       }
 
       case 'getDistributionReportAccess': {
@@ -4690,6 +4765,20 @@ module.exports = async function handler(req, res) {
         return ok({ success: true });
       }
 
+      // INC: the project's grades stay stored, and count again as soon as the mark is taken off
+      case 'setProjectIncomplete': {
+        const [sessionToken, projectId, incomplete] = args;
+        const session = await verifySession(sessionToken);
+        if (!session) return ok({ success: false, message: 'Session expired.' });
+        if (!isAdminUser(session)) return ok({ success: false, message: 'Only the admin can change the INC status of a project.' });
+        const found = await sql`SELECT project_id FROM projects WHERE project_id = ${String(projectId || '')}`;
+        if (!found.length) return ok({ success: false, message: 'Project not found.' });
+        await ensureProjectStatusTables(sql);
+        if (incomplete) await sql`INSERT INTO fyp_incomplete (project_id, set_by) VALUES (${found[0].project_id}, ${session.supervisor_id}) ON CONFLICT (project_id) DO NOTHING`;
+        else await sql`DELETE FROM fyp_incomplete WHERE project_id = ${found[0].project_id}`;
+        return ok({ success: true, incomplete: !!incomplete });
+      }
+
       case 'deleteProject': {
         const [sessionToken, projectId] = args;
         const session = await verifySession(sessionToken);
@@ -4702,6 +4791,9 @@ module.exports = async function handler(req, res) {
         await ensureFypMeetingTables(sql);
         await sql`DELETE FROM fyp_meetings WHERE project_id = ${projectId}`;
         await sql`DELETE FROM fyp_meeting_plans WHERE project_id = ${projectId}`;
+        await ensureProjectStatusTables(sql);
+        await sql`DELETE FROM fyp_incomplete WHERE project_id = ${projectId}`;
+        await sql`DELETE FROM fyp_examiners_removed WHERE project_id = ${projectId}`;
         await sql`DELETE FROM students WHERE project_id = ${projectId}`;
         await sql`DELETE FROM projects WHERE project_id = ${projectId}`;
         return ok({ success: true });

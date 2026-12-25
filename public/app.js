@@ -11,6 +11,7 @@ const Toast = {
   show(msg, type = 'success') {
     document.getElementById('toastMsg').textContent = msg;
     this._el.className = `toast align-items-center border-0 text-bg-${type === 'success' ? 'success' : type === 'error' ? 'danger' : 'warning'}`;
+    this._bs._config.delay = Math.max(4000, String(msg).length * 70); // time to read a long one
     this._bs.show();
   },
 };
@@ -222,6 +223,9 @@ const App = {
     if (distBtn)     distBtn.classList.toggle('d-none', !isAdmin);
 
 
+    // The admin adds examiners to those already there, supervisors give the whole list
+    document.getElementById('btnAssign').innerHTML = isAdmin ? '<i class="fas fa-user-plus me-2"></i>Add to Project' : '<i class="fas fa-link me-2"></i>Assign';
+    document.getElementById('ex-admin-note').classList.toggle('d-none', !isAdmin);
     if (!isAdmin) {
       ['cfg-tw-weight','cfg-peer-weight','cfg-sup-weight'].forEach(id => {
         const el = document.getElementById(id);
@@ -620,10 +624,12 @@ const Reg = {
         const canEdit = isAdmin || supIds.includes(myId);
         const actions = canEdit
           ? `<button class="btn btn-sm btn-outline-primary me-1 py-0 px-1" onclick="Reg.editProject('${escHtml(p.ProjectID)}')" title="Edit"><i class="fas fa-edit"></i></button>
-             ${isAdmin ? `<button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="Reg.deleteProject('${escHtml(p.ProjectID)}')" title="Delete"><i class="fas fa-trash"></i></button>` : ''}`
+             ${isAdmin ? `<button class="btn btn-sm btn-outline-primary me-1 py-0 px-1" onclick="Ex.openFor('${escHtml(p.ProjectID)}')" title="Examiners: add or remove" aria-label="Examiners: add or remove"><i class="fas fa-user-tie"></i></button>
+             <button class="btn btn-sm ${p.Incomplete ? 'btn-primary' : 'btn-outline-primary'} me-1 py-0 px-1 btn-inc" onclick="Reg.toggleIncomplete('${escHtml(p.ProjectID)}')" aria-pressed="${!!p.Incomplete}" title="${p.Incomplete ? 'Marked Incomplete. Click to count this project again' : 'Mark as Incomplete (INC)'}">INC</button>
+             <button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="Reg.deleteProject('${escHtml(p.ProjectID)}')" title="Delete"><i class="fas fa-trash"></i></button>` : ''}`
           : '';
         return `<tr>
-          <td class="fw-medium">${escHtml(p.Title)}</td>
+          <td class="fw-medium">${escHtml(p.Title)}${p.Incomplete ? ' <span class="grade-INC px-2 rounded text-nowrap">Incomplete</span>' : ''}</td>
           <td><span class="badge ${p.Type === 'FYP1' ? 'bg-primary' : 'bg-success'}">${escHtml(p.Type)}</span></td>
           <td>${escHtml(p.Semester)}</td><td>${escHtml(p.Year)}</td>
           <td class="small">${escHtml(programs)}</td>
@@ -793,6 +799,25 @@ const Reg = {
       this.loadProjects();
       App.loadKPIs();
     } catch (e) { errEl.textContent = 'Error: ' + e.message; errEl.classList.remove('d-none'); }
+    finally { Spinner.hide(); }
+  },
+
+  // Admin only. INC takes the project out of every average and outcome; its grades stay stored
+  async toggleIncomplete(id) {
+    const p = this._projectsCache.find(x => x.ProjectID === id);
+    if (!p) return;
+    const on = !p.Incomplete;
+    if (!confirm(on
+      ? `Mark "${p.Title}" as Incomplete?\n\nIts students will show INC in Final Results, and the averages and ABET outcomes will not count this project. Its grades are kept, and you can take the mark off at any time.`
+      : `Take the Incomplete mark off "${p.Title}"?\n\nThe project will count in Final Results again, with the grades it has.`)) return;
+    Spinner.show();
+    try {
+      const res = await gsrAuth('setProjectIncomplete', id, on);
+      if (!res.success) { Toast.show(res.message, 'error'); return; }
+      Toast.show(on ? 'Project marked as Incomplete (INC).' : 'The project counts in the results again.');
+      Res.outdated();
+      await Promise.all([this.loadProjects(), Ex.loadProjects()]);
+    } catch (e) { Toast.show('Error: ' + e.message, 'error'); }
     finally { Spinner.hide(); }
   },
 
@@ -1562,6 +1587,15 @@ const Ex = {
   programs:     [],
   allSupsCache: [],
 
+  // From Registered Projects (admin): this tab, with the project already chosen
+  async openFor(pid) {
+    bootstrap.Tab.getOrCreateInstance(document.querySelector('[data-bs-target="#tab-ex"]')).show();
+    window.scrollTo(0, 0);
+    await this.loadProjects();
+    document.getElementById('ex-project-sel').value = pid;
+    this.onProjectChange();
+  },
+
   async loadProjects() {
     try {
       [this.allProjects, this.programs, this.allSupsCache] = await Promise.all([
@@ -1574,7 +1608,7 @@ const Ex = {
       const cur = sel.value;
       sel.innerHTML = '<option value="">— choose a project —</option>' +
         all.map(p =>
-          `<option value="${p.ProjectID}"${p.ProjectID === cur ? ' selected' : ''}>${p.Title} (${p.Type})</option>`
+          `<option value="${escHtml(p.ProjectID)}"${p.ProjectID === cur ? ' selected' : ''}>${escHtml(p.Title)} (${escHtml(p.Type)})${p.Incomplete ? ', Incomplete' : ''}</option>`
         ).join('');
       if (!document.querySelector('#rubricListFYP1 .rubric-row')) {
         const criteria = (await gsrAuth('getExaminerConfig')) || [];
@@ -1754,7 +1788,8 @@ const Ex = {
       return;
     }
 
-    const hasInternal = examiners.some(e => e.type === 'Inside University' || e.type === 'Outside the Program/University');
+    // The admin adds to the examiners already there, so the server checks this against the whole list
+    const hasInternal = Auth.supervisor.isAdmin || examiners.some(e => e.type === 'Inside University' || e.type === 'Outside the Program/University');
     if (!hasInternal) {
       Toast.show('At least one Internal examiner must be assigned to ensure the Report component is graded.', 'error'); return;
     }
@@ -1768,8 +1803,17 @@ const Ex = {
       if (res.warnings && res.warnings.length) {
         const names = res.warnings.map(w => `${w.name} <${w.email}>`).join(', ');
         Toast.show(`Already assigned & emailed — kept in list: ${names}`, 'warning');
+        if (Auth.supervisor.isAdmin && !this.assignments.length) { this.refreshStatus(); return; }
       }
 
+      if (Auth.supervisor.isAdmin) {
+        document.getElementById('examinerRows').innerHTML = '';
+        this.addRow();
+        Res.outdated();
+        if (this.assignments.length) Toast.show('Added. No email is sent until you press the send button in the Examiner Status table.');
+        this.refreshStatus();
+        return;
+      }
       if (this.assignments.length) {
         Toast.show('Examiners assigned. Use the "Send All Pending Emails" button in the Examiner Status table to send invitations.');
       } else {
@@ -1799,7 +1843,8 @@ const Ex = {
     if (!pid) { c.innerHTML = '<p class="text-muted small">Select a project to see examiner status.</p>'; return; }
     const sendAllBtn = document.getElementById('btnSendAllEmails');
     try {
-      const examiners = await gsrAuth('getExaminersForProject', pid);
+      const examiners = this._status = await gsrAuth('getExaminersForProject', pid);
+      if (document.getElementById('ex-project-sel').value !== pid) return; // another project was chosen meanwhile
       const hasPending = examiners.some(e => (e.Status || 'Assigned') === 'Assigned');
       if (sendAllBtn) sendAllBtn.classList.toggle('d-none', !hasPending);
       if (!examiners.length) { c.innerHTML = '<p class="text-muted small">No examiners assigned yet.</p>'; return; }
@@ -1819,8 +1864,8 @@ const Ex = {
             const sendBtn = !sent
               ? `<button class="btn btn-outline-primary btn-sm py-0 px-1 ms-1" onclick="Ex.resendEmail('${escHtml(e.AssignmentID)}')" title="Send Email"><i class="fas fa-envelope"></i></button>`
               : '';
-            const removeBtn = st === 'Assigned'
-              ? `<button class="btn btn-outline-danger btn-sm py-0 px-1" onclick="Ex.removeExaminer('${escHtml(e.AssignmentID)}','${escHtml(pid)}')" title="Remove"><i class="fas fa-trash"></i></button>`
+            const removeBtn = st === 'Assigned' || Auth.supervisor.isAdmin
+              ? `<button class="btn btn-outline-danger btn-sm py-0 px-1" onclick="Ex.removeExaminer('${escHtml(e.AssignmentID)}')" title="Remove" aria-label="Remove ${escHtml(e.ExaminerName || e.ExaminerEmail)}"><i class="fas fa-trash"></i></button>`
               : '';
             return `<tr>
               <td>${escHtml(e.ExaminerName || '—')}</td>
@@ -1840,13 +1885,19 @@ const Ex = {
     }
   },
 
-  async removeExaminer(assignmentId, pid) {
-    if (!confirm('Remove this examiner? This cannot be undone.')) return;
+  async removeExaminer(assignmentId) {
+    const list = this._status || [], e = list.find(x => x.AssignmentID === assignmentId) || {};
+    const rest = list.filter(x => x !== e), text = [];
+    if (e.HasReport || e.HasPresentation) text.push('The grades this examiner submitted will be removed too, and the final results will change.');
+    if (e.Status && e.Status !== 'Assigned') text.push('The grading link they received will stop working. They are not emailed about it.');
+    if (e.ExaminerType !== 'Industry' && !rest.some(x => x.ExaminerType !== 'Industry')) text.push('No one will be left to grade the Report, so add another examiner afterwards.');
+    if (!confirm(`Remove ${e.ExaminerName || e.ExaminerEmail || 'this examiner'} from this project?\n\n${text.join('\n\n') || 'This cannot be undone.'}`)) return;
     Spinner.show();
     try {
       const res = await gsrAuth('removeExaminer', assignmentId);
       if (!res.success) { Toast.show(res.message, 'error'); return; }
       Toast.show('Examiner removed.');
+      Res.outdated();
       await this.refreshStatus();
     } catch (e) { Toast.show('Error: ' + e.message, 'error'); }
     finally { Spinner.hide(); }
@@ -2031,6 +2082,24 @@ const Res = {
     if (exl) exl.disabled = !enabled;
   },
 
+  // Examiners or an INC mark changed: what is on screen is no longer right, so ask for a fresh load
+  outdated() {
+    if (!this.allResults.length) return;
+    this.allResults = []; this._view = null;
+    this._setExportEnabled(false);
+    document.getElementById('resultsSummary').classList.add('d-none');
+    const w = document.getElementById('res-incomplete-warning'); w.innerHTML = ''; w.className = 'd-none';
+    document.getElementById('tbResults').innerHTML = '<tr><td colspan="12" class="text-center text-muted py-5">A project has changed. Click "Load Results" to see the new results.</td></tr>';
+  },
+
+  // The cells of a student in an INC project, from the first percentage to the letter
+  INC_CELLS: ['—', '—', '—', '—', '—', '—', 'INC'],
+  _gradeCells(s) {
+    return s.incomplete ? this.INC_CELLS : [`${s.teamworkPct}%`, `${s.reportPct}%`, `${s.presPct}%`, `${s.rawFinalGrade}%`, `${s.filteredFinalGrade}%`,
+      `${s.finalGrade + (s.boosted ? 1 : 0)}%${s.boosted ? ' (+1)' : ''}`, s.letterGrade];
+  },
+  INC_NOTE: 'INC: the project is incomplete, so it is not counted in the averages or the ABET outcomes.',
+
   async load() {
     this._setExportEnabled(false);
     Spinner.show();
@@ -2038,7 +2107,9 @@ const Res = {
       const res = await gsrAuth('getFinalResults');
       if (!res.success) {
         if (res.incomplete) {
-          this._showIncomplete(res.incompleteByType || {});
+          this.allResults = []; this._view = null; // nothing older stays on screen
+          document.getElementById('resultsSummary').classList.add('d-none');
+          this._showIncomplete(res.incompleteByType || {}, res.message);
         } else {
           Toast.show(res.message || 'Failed to load results.', 'error');
         }
@@ -2052,24 +2123,14 @@ const Res = {
       this._populateProgramFilter();
       this.applyFilter();
 
-      // Blocking warning for locked types that are not yet fully complete
-      if (res.incompleteByType && Object.keys(res.incompleteByType).length) {
-        this._showIncomplete(res.incompleteByType);
-      } else {
-        const warn = document.getElementById('res-incomplete-warning');
-        if (warn) { warn.innerHTML = ''; warn.classList.add('d-none'); }
-      }
-
-      // Soft warning for unlocked types with individually-pending projects
-      if (res.partialPendingByType && Object.keys(res.partialPendingByType).length) {
-        this._showPartialPending(res.partialPendingByType);
-      }
+      // What is not finished yet, if anything
+      this._showIncomplete(res.incompleteByType || {});
 
       // Outlier note if any grade was adjusted
       const anyOutliers = res.results.some(r => r.outliersDetected);
-      const done = (res.completeTypes || []).join(' & ') || 'results';
-      const partial = res.partialPendingByType && Object.keys(res.partialPendingByType).length ? ' (partial — unlock mode)' : '';
-      Toast.show(`Results loaded — ${res.results.length} student(s) (${done}${partial}).${anyOutliers ? ' ⚠ Outlier adjustment applied.' : ''}`);
+      const done = [...new Set(res.results.map(r => r.projectType))].sort().join(' & ');
+      const incN = res.results.filter(r => r.incomplete).length;
+      Toast.show(`Results loaded — ${res.results.length} student(s) (${done}).${incN ? ` ${incN} marked INC.` : ''}${anyOutliers ? ' ⚠ Outlier adjustment applied.' : ''}`);
     } catch (e) { Toast.show(e.message || e, 'error'); }
     finally { Spinner.hide(); }
   },
@@ -2079,16 +2140,7 @@ const Res = {
     const program = document.getElementById('res-filter-program').value;
     let filtered = this.allResults;
     if (type) filtered = filtered.filter(r => r.projectType === type);
-    if (program) filtered = filtered.filter(r => {
-      if (r.projectProgram === program) return true;
-      const proj = Reg._projectsCache.find(p => p.Title === r.projectTitle);
-      if (!proj) return false;
-      const supIds = (proj.Supervisors || '').split(',').map(x => x.trim()).filter(Boolean);
-      return supIds.some(sid => {
-        const sup = Reg.allSupervisors.find(s => s.id === sid);
-        return sup && sup.program === program;
-      });
-    });
+    if (program) filtered = filtered.filter(r => r.projectProgram === program); // the main supervisor's program
     this._render(filtered);
     const abetForView = program && this.abetByProgram[program] ? this.abetByProgram[program] : this.abetByType;
     const statsForView = program ? this._computeStats(filtered) : this.statsByType;
@@ -2119,63 +2171,41 @@ const Res = {
     const programs = new Set();
     this.allResults.forEach(r => {
       if (r.projectProgram) programs.add(r.projectProgram);
-      const proj = Reg._projectsCache.find(p => p.Title === r.projectTitle);
-      if (proj) {
-        (proj.Supervisors || '').split(',').map(x => x.trim()).filter(Boolean).forEach(sid => {
-          const sup = Reg.allSupervisors.find(s => s.id === sid);
-          if (sup && sup.program) programs.add(sup.program);
-        });
-      }
     });
     const sorted = [...programs].sort();
     const current = sel.value;
     sel.innerHTML = '<option value="">All Programs</option>' + sorted.map(p => `<option${p === current ? ' selected' : ''}>${escHtml(p)}</option>`).join('');
   },
 
-  _showIncomplete(incompleteByType) {
+  _showIncomplete(incompleteByType, message = '') {
     const warn  = document.getElementById('res-incomplete-warning');
     const tbody = document.getElementById('tbResults');
 
+    const types = Object.keys(incompleteByType), admin = Auth.supervisor.isAdmin;
     const sections = Object.entries(incompleteByType).map(([type, projs]) => {
       const items = projs.map(p => {
         const bullets = p.missing.map(m => `<li>${escHtml(m)}</li>`).join('');
         return `<li class="mb-1"><strong>${escHtml(p.title)}</strong><ul class="mb-0">${bullets}</ul></li>`;
       }).join('');
-      return `<p class="mb-1 fw-semibold">${escHtml(type)} — incomplete:</p><ul class="mb-2 small">${items}</ul>`;
+      return `<p class="mb-1 fw-semibold">${escHtml(type)}: ${projs.length} project${projs.length !== 1 ? 's' : ''} not finished</p><ul class="mb-2 small">${items}</ul>`;
     }).join('');
 
-    if (warn) {
+    if (warn && !types.length) { warn.innerHTML = ''; warn.classList.add('d-none'); }
+    else if (warn) {
       warn.innerHTML = `
         <div class="alert alert-warning d-flex align-items-start gap-3 mb-3">
           <i class="fas fa-exclamation-triangle fa-lg mt-1 flex-shrink-0"></i>
           <div>
-            <strong>Some results not yet available</strong>
-            <p class="mb-2 mt-1 small">The following project types have incomplete grading and are excluded from results:</p>
-            ${sections}
+            <strong>${admin ? 'Some projects are not finished' : `${types.join(' and ')} results not yet available`}</strong>
+            <p class="mb-2 mt-1 small">${admin ? 'They are left out of the results and reports below until they are finished. A project that will not be finished can be marked INC in Registered Projects.' : 'Results and reports of a type appear once all its projects in your program are finished.'}</p>
+            <div style="max-height:320px;overflow:auto;" tabindex="0">${sections}</div>
           </div>
         </div>`;
       warn.classList.remove('d-none');
     }
     if (!this.allResults || !this.allResults.length) {
-      tbody.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-4">Grading incomplete — see warning above.</td></tr>';
+      tbody.innerHTML = `<tr><td colspan="12" class="text-center text-muted py-4">${escHtml(message || 'No results to show yet.')}${types.length ? ' The list above says what is missing.' : ''}</td></tr>`;
     }
-  },
-
-  _showPartialPending(partialPendingByType) {
-    const warn = document.getElementById('res-incomplete-warning');
-    if (!warn) return;
-    const sections = Object.entries(partialPendingByType).map(([type, projs]) => {
-      const items = projs.map(p => {
-        const bullets = p.missing.map(m => `<li>${escHtml(m)}</li>`).join('');
-        return `<li class="mb-1"><strong>${escHtml(p.title)}</strong><ul class="mb-0">${bullets}</ul></li>`;
-      }).join('');
-      return `<div class="mb-2"><strong>${type}</strong> — pending projects:<ul class="mb-0 mt-1">${items}</ul></div>`;
-    }).join('');
-    warn.className = 'alert alert-warning py-2 small mb-3';
-    warn.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i>
-      <strong>Partial results shown (unlock mode active).</strong> The following projects are still pending and not yet included:
-      <div class="mt-2">${sections}</div>`;
-    warn.classList.remove('d-none');
   },
 
   _render(data) {
@@ -2195,6 +2225,12 @@ const Res = {
       const gradesDiffer = rawGrade !== adjGrade;
       const rawCellStyle  = gradesDiffer ? ' style="background:var(--warn-bg);font-weight:600;"' : '';
       const adjCellStyle  = gradesDiffer ? ' style="background:var(--ok-bg);font-weight:600;"' : '';
+      if (r.incomplete) return `<tr>
+        <td>${i + 1}</td><td class="fw-medium">${escHtml(r.studentName)}</td><td><code>${escHtml(r.studentId)}</code></td><td>${escHtml(r.projectTitle)}</td>
+        <td><span class="badge ${r.projectType === 'FYP1' ? 'bg-primary' : 'bg-success'}">${escHtml(r.projectType)}</span></td>
+        ${'<td class="text-muted">—</td>'.repeat(6)}
+        <td class="text-center"><span class="grade-INC px-2 py-1 rounded" title="${this.INC_NOTE}">INC</span></td>
+      </tr>`;
       return `<tr>
         <td>${i + 1}</td>
         <td class="fw-medium">${escHtml(r.studentName)}${outlierTip}</td>
@@ -2396,6 +2432,14 @@ const Res = {
         return 30;
       };
 
+      // One line under a table that holds an INC project
+      const incNote = (doc, y, projs) => {
+        if (!projs.some(p => p.incomplete)) return y;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(80, 80, 80);
+        doc.text(this.INC_NOTE, margin, y + 4); doc.setTextColor(0, 0, 0);
+        return y + 4;
+      };
+
       const sectionLabel = (doc, y, text) => {
         doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(50, 50, 50);
         doc.text(text, margin, y + 3.5);
@@ -2443,12 +2487,7 @@ const Res = {
           if (!typeProjects.length) continue;
           const rows = typeProjects.flatMap(proj =>
             proj.students.map(s => [
-              s.studentName, s.studentId, proj.title,
-              `${s.summary.teamworkPct}%`, `${s.summary.reportPct}%`, `${s.summary.presPct}%`,
-              `${s.summary.rawFinalGrade}%`,
-              `${s.summary.filteredFinalGrade}%`,
-              `${s.summary.finalGrade + (s.summary.boosted ? 1 : 0)}%${s.summary.boosted ? ' (+1)' : ''}`,
-              s.summary.letterGrade,
+              s.studentName, s.studentId, proj.title, ...this._gradeCells(s.summary),
             ])
           );
           if (!rows.length) continue;
@@ -2461,7 +2500,7 @@ const Res = {
             head: [['Student Name', 'Student ID', 'Project', `TW (${meta.weights?.tw??35}%)`, `Report (${meta.weights?.report??35}%)`, `Pres (${meta.weights?.pres??30}%)`, 'Raw %', 'Adj. %', 'Final Grade', 'Letter']],
             body: rows,
           });
-          ys = doc.lastAutoTable.finalY + 6;
+          ys = incNote(doc, doc.lastAutoTable.finalY, typeProjects) + 6;
         }
         // ABET
         const abetKeys2 = ['abet1a','abet2a','abet2b','abet3a','abet3b','abet4a','abet5a','abet5b','abet7a'];
@@ -2560,7 +2599,7 @@ const Res = {
 
         // Per-project pages: Teamwork Supervisor Grades + Examiner Grading
         for (const fypType of fypTypesToExport) {
-          const examProjects = res.projects.filter(p => p.type === fypType);
+          const examProjects = res.projects.filter(p => p.type === fypType && !p.incomplete);
           for (const proj of examProjects) {
             // ── Teamwork combined table ──────────────────────────────────────
             const _twFirst = proj.students[0];
@@ -2652,12 +2691,7 @@ const Res = {
         let _sumIdx = 0;
         const _sumRows = typeProjects.flatMap(proj =>
           proj.students.map(s => [
-            ++_sumIdx, s.studentName, s.studentId, proj.title,
-            `${s.summary.teamworkPct}%`, `${s.summary.reportPct}%`, `${s.summary.presPct}%`,
-            `${s.summary.rawFinalGrade}%`,
-            `${s.summary.filteredFinalGrade}%`,
-            `${s.summary.finalGrade + (s.summary.boosted ? 1 : 0)}%${s.summary.boosted ? ' (+1)' : ''}`,
-            s.summary.letterGrade,
+            ++_sumIdx, s.studentName, s.studentId, proj.title, ...this._gradeCells(s.summary),
           ])
         );
         doc.autoTable({
@@ -2668,13 +2702,16 @@ const Res = {
           head: [['#', 'Student Name', 'Student ID', 'Project Title', `TW (${meta.weights?.tw??35}%)`, `Report (${meta.weights?.report??35}%)`, `Pres (${meta.weights?.pres??30}%)`, 'Raw %', 'Adj. %', 'Final Grade', 'Letter']],
           body: _sumRows,
         });
+        incNote(doc, doc.lastAutoTable.finalY, typeProjects);
+        const counted = typeProjects.filter(p => !p.incomplete); // the statistics and the project pages
 
         // ── Page 2: Grade Statistics, Distribution & ABET ────────────────────
+        if (counted.length) {
         doc.addPage();
         let ys = drawHdr(doc, `${fypType} — ${program} — Grade Statistics & ABET Outcomes`);
 
         // Compute stats only from the filtered students (program + FYP type), not global
-        const _filtGrades = typeProjects.flatMap(proj => proj.students.map(s => s.summary.finalGrade)).filter(v => v != null && !isNaN(Number(v))).map(Number);
+        const _filtGrades = counted.flatMap(proj => proj.students.map(s => s.summary.finalGrade)).filter(v => v != null && !isNaN(Number(v))).map(Number);
         const _filtCount  = _filtGrades.length;
         const _filtMean   = _filtCount > 0 ? _filtGrades.reduce((a, b) => a + b, 0) / _filtCount : 0;
         const _filtSd     = _filtCount > 0 ? Math.sqrt(_filtGrades.reduce((a, b) => a + Math.pow(b - _filtMean, 2), 0) / _filtCount) : 0;
@@ -2746,7 +2783,7 @@ const Res = {
 
         // Use per-program ABET from getFinalResults cache if available; otherwise fall back to global
         const _progAbet = (Res.abetByProgram && Res.abetByProgram[program]) ? Res.abetByProgram[program][fypType] : null;
-        const tAbet = _progAbet || (res.abet && res.abet[fypType]);
+        const tAbet = !counted.length ? null : _progAbet || (res.abet && res.abet[fypType]);
         if (tAbet) {
           const abetRows = abetKeys.map(k => {
             const v = tAbet[k];
@@ -2769,7 +2806,9 @@ const Res = {
           }
         }
 
-        for (const proj of typeProjects) {
+        } // end of page 2: nothing to count when every project is INC
+
+        for (const proj of counted) {
           // ── Project overview page ─────────────────────────────────────────
           doc.addPage();
           let y = drawHdr(doc, `${fypType} — Assessment Report`);
@@ -2917,7 +2956,7 @@ const Res = {
     const W = 297, H = 210, M = 14, cW = W - 2 * M, FOOT = 16;
     const navy = [10, 35, 66], soft = [86, 103, 126], line = [185, 207, 235], pale = [219, 231, 246];
     const ink = { ok: [23, 113, 74], warn: [138, 90, 0], bad: [179, 38, 30] };
-    const fill = { ok: [227, 244, 234], info: [219, 231, 246], warn: [253, 241, 211], bad: [252, 232, 230] };
+    const fill = { ok: [227, 244, 234], info: [219, 231, 246], warn: [253, 241, 211], bad: [252, 232, 230], none: [232, 236, 241] };
     const logo = await new Promise(done => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); done({ url: c.toDataURL('image/png'), r: i.height / i.width }); }; i.onerror = () => done(null); i.src = '/logo_w.png'; });
 
     // Heading
@@ -2929,7 +2968,7 @@ const Res = {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text(scope, W - M, 18, { align: 'right' });
 
     // The table of the tab, column by column
-    const letter = g => /^A/.test(g) ? 'ok' : /^B/.test(g) ? 'info' : /^C|^D/.test(g) ? 'warn' : 'bad';
+    const letter = g => g === 'INC' ? 'none' : /^A/.test(g) ? 'ok' : /^B/.test(g) ? 'info' : /^C|^D/.test(g) ? 'warn' : 'bad';
     const val = (a, b) => a !== undefined ? a : b;
     const mark = v.rows.some(r => r.outliersDetected), noPeer = v.rows.some(r => r.peerWarning), up = v.rows.some(r => r.boosted);
     doc.autoTable({
@@ -2938,8 +2977,8 @@ const Res = {
       headStyles: { fillColor: pale, textColor: navy, fontStyle: 'bold' },
       columnStyles: { 0: { cellWidth: 8 }, 1: { cellWidth: 39, halign: 'left', fontStyle: 'bold' }, 2: { cellWidth: 21 }, 3: { halign: 'left' }, 4: { cellWidth: 13 }, 5: { cellWidth: 20 }, 6: { cellWidth: 16 }, 7: { cellWidth: 23 }, 8: { cellWidth: 14 }, 9: { cellWidth: 14 }, 10: { cellWidth: 18, fontStyle: 'bold' }, 11: { cellWidth: 14, fontStyle: 'bold' } },
       head: [['#', 'Student Name', 'Student ID', 'Project Title', 'Type', 'Teamwork %', 'Report %', 'Presentation %', 'Raw %', 'Adj. %', 'Final Grade', 'Letter Grade']],
-      body: v.rows.map((r, i) => [i + 1, r.studentName + (r.outliersDetected ? ' *' : ''), r.studentId, r.projectTitle, r.projectType, `${r.teamworkPct}%${r.peerWarning ? ' **' : ''}`, `${r.reportPct}%`, `${r.presPct}%`,
-        `${val(r.rawFinalGrade, r.finalGrade)}%`, `${val(r.filteredFinalGrade, r.finalGrade)}%`, `${r.finalGrade + (r.boosted ? 1 : 0)}%${r.boosted ? ' (+1)' : ''}`, r.letterGrade]),
+      body: v.rows.map((r, i) => [i + 1, r.studentName + (r.outliersDetected ? ' *' : ''), r.studentId, r.projectTitle, r.projectType, ...(r.incomplete ? this.INC_CELLS : [`${r.teamworkPct}%${r.peerWarning ? ' **' : ''}`, `${r.reportPct}%`, `${r.presPct}%`,
+        `${val(r.rawFinalGrade, r.finalGrade)}%`, `${val(r.filteredFinalGrade, r.finalGrade)}%`, `${r.finalGrade + (r.boosted ? 1 : 0)}%${r.boosted ? ' (+1)' : ''}`, r.letterGrade])]),
       didParseCell: d => {
         if (d.section !== 'body') { if (d.column.index === 1 || d.column.index === 3) d.cell.styles.halign = 'left'; return; }
         const r = v.rows[d.row.index];
@@ -2949,7 +2988,7 @@ const Res = {
     });
     let y = doc.lastAutoTable.finalY + 5;
     const room = h => { if (y + h > H - FOOT) { doc.addPage(); y = 16; } };
-    const notes = [mark && '* An outlier examiner score was excluded from Adj. %.', noPeer && '** No peer evaluations received, so the peer part counts as 0%.', up && '(+1) The grade was raised at a letter boundary.'].filter(Boolean);
+    const notes = [mark && '* An outlier examiner score was excluded from Adj. %.', noPeer && '** No peer evaluations received, so the peer part counts as 0%.', up && '(+1) The grade was raised at a letter boundary.', v.rows.some(r => r.incomplete) && this.INC_NOTE].filter(Boolean);
     if (notes.length) { room(5); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...soft); doc.text(notes.join('   '), M, y); y += 5; }
 
     // The summary cards: average, standard deviation and ABET outcomes of each project type
@@ -2989,7 +3028,7 @@ const Res = {
     Toast.show('The simple PDF is in your downloads.');
   },
 
-  // ── Admin-only: FYP Statistics & Grade Distribution report ────────────
+  // ── FYP Statistics & Grade Distribution report: admin and the supervisors they chose ──
   async exportDistributionReport() {
     Spinner.show();
     try {
@@ -3238,25 +3277,12 @@ const Res = {
       });
       y = doc.lastAutoTable.finalY + 5;
 
-      // ── Per-program stats: same filter + same computation as the results tab ──
-      // matchesProg mirrors applyFilter()'s program-matching logic exactly.
-      const matchesProg = (r, prog) => {
-        if ((r.projectProgram || 'Unspecified') === prog) return true;
-        const proj = (Reg._projectsCache || []).find(p => p.Title === r.projectTitle);
-        if (!proj) return false;
-        const supIds = (proj.Supervisors || '').split(',').map(x => x.trim()).filter(Boolean);
-        return supIds.some(sid => {
-          const sup = (Reg.allSupervisors || []).find(s => s.id === sid);
-          return sup && sup.program === prog;
-        });
-      };
+      // ── Averages of all programs, computed by the server ──
       const fmtStat = v => parseFloat(v).toFixed(1);
+      const asStats = o => Object.fromEntries(Object.entries(o || {}).map(([t, d]) => [t, { count: d.n, mean: d.avg, sd: d.std }]));
       const avgByProgramType = {};
-      progList.forEach(prog => {
-        const pf = (Res.allResults || []).filter(r => matchesProg(r, prog));
-        avgByProgramType[prog] = Res._computeStats(pf);
-      });
-      const avgOverall = Res._computeStats(Res.allResults || []);
+      progList.forEach(prog => { avgByProgramType[prog] = asStats((res.avgByProgramType || {})[prog]); });
+      const avgOverall = asStats(res.avgOverall);
 
       // ═══════════════════════════════════════════════════════════════
       // PAGE 2 — Average Grade by Program & FYP Type
@@ -3266,6 +3292,11 @@ const Res = {
 
       // Stats table — avg ± std dev (values identical to results tab Program Summary)
       y = groupHeader(y, 'Average Final Grade & Standard Deviation per Program (weighted composite student grades)');
+      if (res.incompleteProjects) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(80, 80, 80);
+        doc.text(`${res.incompleteProjects} project${res.incompleteProjects !== 1 ? 's are' : ' is'} marked Incomplete (INC) and not counted in the grade averages and distributions of this report.`, margin, y); doc.setTextColor(0, 0, 0);
+        y += 4;
+      }
       const ovf1 = avgOverall.FYP1 || { count: 0, mean: 0, sd: 0 };
       const ovf2 = avgOverall.FYP2 || { count: 0, mean: 0, sd: 0 };
       const avgBody = [
@@ -3493,19 +3524,21 @@ const Res = {
           r.studentId,
           r.projectTitle,
           r.projectType,
-          r.teamworkPct    + '%',
+          ...(r.incomplete ? this.INC_CELLS : [r.teamworkPct    + '%',
           r.reportPct      + '%',
           r.presPct        + '%',
           r.rawFinalGrade  + '%',
           r.filteredFinalGrade + '%',
           fg + '%' + (r.boosted ? ' ↑' : ''),
-          r.letterGrade
+          r.letterGrade])
         ]);
       });
 
       aoa.push([]);
       aoa.push(['Grade Distribution Summary']);
+      const counted = rows.filter(r => !r.incomplete);
       aoa.push(['Total Students', rows.length]);
+      if (counted.length < rows.length) aoa.push(['Incomplete (INC)', rows.length - counted.length, 'Not counted in the figures below']);
       if (stats.count) {
         aoa.push(['Average Grade', mean.toFixed(1) + '%',
           mean >= 75 && mean <= 90 ? 'Within Range (75–90)'
@@ -3521,10 +3554,10 @@ const Res = {
       aoa.push(['Letter Grade Breakdown']);
       aoa.push(['Letter Grade', 'Count', 'Percentage']);
       const counts = {};
-      rows.forEach(r => { counts[r.letterGrade] = (counts[r.letterGrade] || 0) + 1; });
+      counted.forEach(r => { counts[r.letterGrade] = (counts[r.letterGrade] || 0) + 1; });
       const allGrades = [...new Set([...gradeOrder, ...Object.keys(counts)])];
       allGrades.filter(g => counts[g]).forEach(g => {
-        aoa.push([g, counts[g], ((counts[g] / rows.length) * 100).toFixed(1) + '%']);
+        aoa.push([g, counts[g], ((counts[g] / counted.length) * 100).toFixed(1) + '%']);
       });
 
       const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -3535,7 +3568,7 @@ const Res = {
       XLSX.utils.book_append_sheet(wb, ws, pt);
     }
 
-    const label   = typeFilter || 'All';
+    const label   = typesToExport.length === 1 ? typesToExport[0] : 'All';
     const dateStr = new Date().toLocaleDateString('en-GB').replace(/\//g, '-');
     XLSX.writeFile(wb, `FYP_Results_Summary_${label}_${dateStr}.xlsx`);
     Toast.show('Excel summary downloaded.');
@@ -3904,76 +3937,6 @@ const Admin = {
         : 'Final Grade and Letter Grade use the Raw % column (all scores included).';
       Toast.show(`Outlier exclusion rule ${enabled ? 'enabled' : 'disabled'}. Reload results to apply.`);
     } catch(e) { Toast.show(e.message || e, 'error'); }
-  },
-};
-
-// ── Grade Publishing Settings (Admin) ─────────────────────────────────
-
-const Publish = {
-  _current: [], // cached settings
-
-  async load() {
-    const tbody  = document.getElementById('publishTbody');
-    const status = document.getElementById('publish-status');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span>Loading…</td></tr>';
-    if (status) status.textContent = '';
-    try {
-      const res = await gsrAuth('getProgramPublishSettings');
-      if (!res.success) {
-        if (tbody) tbody.innerHTML = `<tr><td colspan="3" class="text-danger text-center py-3">${escHtml(res.message || 'Error')}</td></tr>`;
-        return;
-      }
-      this._current = res.settings || [];
-      if (!this._current.length) {
-        if (tbody) tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">No programs configured.</td></tr>';
-        return;
-      }
-      if (tbody) tbody.innerHTML = this._current.map(s => {
-        const p = escHtml(s.programName);
-        return `<tr>
-          <td class="small fw-medium">${p}</td>
-          <td class="text-center">
-            <div class="form-check form-switch d-flex align-items-center justify-content-center gap-2 mb-0">
-              <input class="form-check-input" type="checkbox" role="switch" id="pub-fyp1-${p}" ${s.unlockedFyp1 ? 'checked' : ''}
-                onchange="Publish.toggle('${p}', 'fyp1', this.checked)">
-              <label class="form-check-label small ${s.unlockedFyp1 ? 'text-success fw-semibold' : 'text-muted'}" for="pub-fyp1-${p}">
-                ${s.unlockedFyp1 ? 'Unlocked' : 'Locked'}
-              </label>
-            </div>
-          </td>
-          <td class="text-center">
-            <div class="form-check form-switch d-flex align-items-center justify-content-center gap-2 mb-0">
-              <input class="form-check-input" type="checkbox" role="switch" id="pub-fyp2-${p}" ${s.unlockedFyp2 ? 'checked' : ''}
-                onchange="Publish.toggle('${p}', 'fyp2', this.checked)">
-              <label class="form-check-label small ${s.unlockedFyp2 ? 'text-success fw-semibold' : 'text-muted'}" for="pub-fyp2-${p}">
-                ${s.unlockedFyp2 ? 'Unlocked' : 'Locked'}
-              </label>
-            </div>
-          </td>
-        </tr>`;
-      }).join('');
-    } catch (e) {
-      if (tbody) tbody.innerHTML = `<tr><td colspan="3" class="text-danger text-center py-3">${escHtml(e.message || String(e))}</td></tr>`;
-    }
-  },
-
-  async toggle(programName, type, checked) {
-    const status = document.getElementById('publish-status');
-    if (status) { status.className = 'small text-muted mt-2'; status.textContent = 'Saving…'; }
-    try {
-      // Read both current values from DOM so we always send complete state
-      const el1 = document.getElementById(`pub-fyp1-${programName}`);
-      const el2 = document.getElementById(`pub-fyp2-${programName}`);
-      const fyp1 = type === 'fyp1' ? checked : (el1 ? el1.checked : false);
-      const fyp2 = type === 'fyp2' ? checked : (el2 ? el2.checked : false);
-      const res = await gsrAuth('setProgramPublish', programName, fyp1, fyp2);
-      if (!res.success) throw new Error(res.message);
-      if (status) { status.className = 'small text-success mt-2'; status.textContent = `✓ ${programName} updated.`; }
-      setTimeout(() => { if (status) status.textContent = ''; }, 3000);
-      await this.load(); // refresh labels
-    } catch (e) {
-      if (status) { status.className = 'small text-danger mt-2'; status.textContent = `Error: ${e.message || e}`; }
-    }
   },
 };
 
