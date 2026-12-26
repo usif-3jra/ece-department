@@ -47,6 +47,9 @@ app.get('/meetings', (req, res) => res.sendFile(path.join(__dirname, 'public', '
 // ── FYP Projects Organizer ───────────────────────────────────────────────
 app.get('/organizer', (req, res) => res.sendFile(path.join(__dirname, 'public', 'organizer', 'index.html')));
 
+// ── AI Tool Creator ──────────────────────────────────────────────────────
+app.get('/tool-creator', (req, res) => res.sendFile(path.join(__dirname, 'public', 'tool-creator', 'index.html')));
+
 // ── Static files (js, css, images, html pages) ───────────────────────────
 // Font files never change under the same name, so browsers may keep them for a year
 app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), {
